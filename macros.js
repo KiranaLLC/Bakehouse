@@ -89,6 +89,8 @@ export const PRODUCTS = Object.freeze({
   cong_la: {
     name: "Cong La",
     description: "Scallion pancakes with chili oil inspired sourdough bread.",
+    // Shows a green "Vegan" tag on the photo.
+    vegan: true,
     price: 1600,
     image: "./img/menu/cong-la.jpg",
     ingredients: ["Scallions", "Garlic", "Chili Oil"],
@@ -116,6 +118,7 @@ export const PRODUCTS = Object.freeze({
   everything_seasoning: {
     name: "Everything Seasoning",
     description: "The everything bagel inspired sourdough bread.",
+    vegan: true,
     price: 1300,
     image: "./img/menu/everything-seasoning-2.jpg",
     imageCenter: 48,
@@ -125,6 +128,7 @@ export const PRODUCTS = Object.freeze({
   frangipane: {
     name: "Frangipane",
     description: "An almond croissant, reimagined as a sourdough.",
+    vegan: true,
     price: 1600,
     image: "./img/menu/frangipane.jpg",
     imageCenter: 47,
@@ -143,6 +147,7 @@ export const PRODUCTS = Object.freeze({
   house_white: {
     name: "House White",
     description: "Our classic sourdough: simple and made for every day.",
+    vegan: true,
     price: 1200,
     image: "./img/menu/house-white.jpg",
     imageCenter: 49,
@@ -170,6 +175,7 @@ export const PRODUCTS = Object.freeze({
   sticky_toffee: {
     name: "Sticky Toffee Pudding",
     description: "The classic holiday dessert, baked as a sourdough.",
+    vegan: true,
     price: 1600,
     image: "./img/menu/sticky-toffee.jpg",
     seasonal: true,

@@ -125,6 +125,35 @@
       overflow: hidden;
     }
 
+    /* "Vegan": a small green tag in the photo's top right corner. */
+    .vegan-label {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 1;
+      padding: 6px 12px 5px;
+      border-radius: 999px;
+      background: #2f6b3a;
+      color: #fff;
+      font-family: 'Host Grotesk', sans-serif;
+      font-size: .8rem;
+      font-weight: 800;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      line-height: 1;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .3);
+      pointer-events: none;
+    }
+
+    @media (max-width: 600px) {
+      .vegan-label {
+        top: 8px;
+        right: 8px;
+        padding: 4px 8px 3px;
+        font-size: .6rem;
+      }
+    }
+
     /* "Holiday Special": a gold ribbon across the photo's top corner. */
     .seasonal-label {
       position: absolute;
@@ -2361,14 +2390,14 @@
 <script type="importmap">
   {
     "imports": {
-      "./macros.js": "./macros.js?v=20261127l",
-      "./delivery-rules.js": "./delivery-rules.js?v=20261127l",
-      "./pickup-rules.js": "./pickup-rules.js?v=20261127l"
+      "./macros.js": "./macros.js?v=20261128a",
+      "./delivery-rules.js": "./delivery-rules.js?v=20261128a",
+      "./pickup-rules.js": "./pickup-rules.js?v=20261128a"
     }
   }
 </script>
-<script type="module" src="./order.js?v=20261127l"></script>
-<script type="module" src="./past-flavours.js?v=20261127l"></script>
+<script type="module" src="./order.js?v=20261128a"></script>
+<script type="module" src="./past-flavours.js?v=20261128a"></script>
 
 </body>
 

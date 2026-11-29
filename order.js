@@ -122,6 +122,8 @@ function renderProducts() {
 
       card.innerHTML = `
 
+        ${product.vegan ? `<span class="vegan-label">Vegan</span>` : ""}
+
         ${product.seasonal ? `<span class="seasonal-label"><span class="big">Holiday</span><span class="small">Special</span></span>` : ""}
 
         ${product.image ? `

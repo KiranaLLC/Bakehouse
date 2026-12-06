@@ -23,6 +23,9 @@ sites, which Safari would block).
   POST /admin/api/drops                      create a drop
   POST /admin/api/drops/<id>                 change a drop
   POST /admin/api/drops/<id>/cancel          { cancelled: true | false }
+  GET  /admin/api/schedule                   the delivery schedule (usual days, days off, extra days)
+  POST /admin/api/schedule                   { usualDays: [3, 4, 5], noticeDays, bookAheadDays }
+  POST /admin/api/schedule/day               { date, delivering: true | false }
   GET  /admin/api/subscribers                the "next drop" email list
   POST /admin/api/subscribers/remove         { email }
 
@@ -63,6 +66,7 @@ import { dropStatus, weekdayBefore, formatMoment, formatPickupWhen, utcToLocal }
 import { GiftCardError, createGiftCard, getGiftCard, listGiftCards, setGiftCardCancelled } from "./gift-cards.js";
 import { emailGiftCard } from "./gift-orders.js";
 import { canEmail as canSendEmail } from "./email.js";
+import { ScheduleError, getSchedule, saveSchedule, setDeliveryDay } from "./schedule.js";
 import { getMove, insertMove, listMoves, movedOutByOrder, setMoveDelivered, sumItems, updateMoveItems, updateMoveTarget } from "./moves.js";
 
 const COOKIE_NAME = "kirana_admin";
@@ -151,6 +155,17 @@ export async function handleAdmin(request, env, { stripe }) {
       return json(await emailCustomer(emailMatch[1], env, stripe));
     }
 
+    if (path === "/admin/api/schedule" || path === "/admin/api/schedule/day") {
+      if (request.method === "GET" && path === "/admin/api/schedule") {
+        return json({ schedule: await getSchedule(env), today: bakeryTodayValue() });
+      }
+      if (request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        const schedule = path.endsWith("/day") ? await setDeliveryDay(env, body.date, body.delivering) : await saveSchedule(env, body);
+        return json({ ok: true, schedule });
+      }
+    }
+
     const dropRoute = await handleDropRoutes(request, path, env, stripe);
     if (dropRoute) return dropRoute;
 
@@ -158,7 +173,7 @@ export async function handleAdmin(request, env, { stripe }) {
 
   } catch (error) {
 
-    if (error instanceof DropError || error instanceof EmailError) {
+    if (error instanceof DropError || error instanceof EmailError || error instanceof ScheduleError) {
       return json({ error: error.message }, 400);
     }
 

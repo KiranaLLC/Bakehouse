@@ -53,6 +53,7 @@ import { GiftCardError, attachGiftUse, checkGiftCard, findGiftCard, holdGiftCard
 import { fulfillGiftCardOrder, fulfillPendingGiftCardOrders, giftCardLineItems, giftCardLinesTotal, parseGiftCardLines, saveGiftCardOrder } from "./gift-orders.js";
 import { DropError, addSubscriber, confirmSubscriber, getDrop, getDropBookings, hasDatabase, listDropBookings, listDrops, unsubscribeByToken } from "./drops.js";
 import { dropStatus, formatMoment, formatPickupWhen } from "../../pickup-rules.js";
+import { getSchedule } from "./schedule.js";
 import {
   CHECKOUT_HOLD_SECONDS,
   countLoaves,
@@ -236,7 +237,7 @@ async function createCheckoutSession(body, env, siteUrl) {
   }
 
   const items = parseItems(body.items);
-  const deliveryDate = parseDeliveryDate(body.deliveryDate);
+  const deliveryDate = parseDeliveryDate(body.deliveryDate, await getSchedule(env));
   const customer = parseCustomer(body.customer);
   const address = parseAddress(body.address);
   const notes = cleanText(body.notes, DELIVERY.notesMaxLength);
@@ -802,13 +803,16 @@ unfinished payment, if they came back from it.
 
 async function getCapacity(excludeSessionId, env) {
 
-  const dates = getDeliveryDates().map(({ value }) => value);
+  // The delivery schedule set on the admin page's Calendar tab.
+  const schedule = await getSchedule(env);
+  const dates = getDeliveryDates(new Date(), schedule);
   // A count up to STRIPE_CACHE_SECONDS old is fine here; checkout re-counts fresh.
-  const booked = await getBookedLoaves(env, dates, null, excludeSessionId, { fresh: false });
+  const booked = await getBookedLoaves(env, dates.map(({ value }) => value), null, excludeSessionId, { fresh: false });
 
   return {
     limit: DELIVERY.dailyLoafLimit,
-    dates: dates.map(value => ({ value, remaining: remainingLoaves(booked.get(value) || 0) }))
+    deliveryDays: describeDeliveryDays(schedule),
+    dates: dates.map(({ value, label }) => ({ value, label, remaining: remainingLoaves(booked.get(value) || 0) }))
   };
 
 }
@@ -838,7 +842,7 @@ async function listDeliveryBookings(env, dates, { fresh = true } = {}) {
 
   const wanted = new Set(dates);
   const bookings = [];
-  const since = Math.floor(Date.now() / 1000) - lookbackSeconds();
+  const since = Math.floor(Date.now() / 1000) - lookbackSeconds(await getSchedule(env));
 
   for (const session of await listSessionsSince(env, stripe, since, { fresh })) {
     const date = session.metadata?.delivery_date;
@@ -1050,14 +1054,14 @@ function parseItems(items) {
 
 }
 
-function parseDeliveryDate(deliveryDate) {
+function parseDeliveryDate(deliveryDate, schedule) {
 
   if (!deliveryDate) {
     throw new OrderValidationError("Please select a delivery date.");
   }
 
-  if (typeof deliveryDate !== "string" || !isDeliveryDateAvailable(deliveryDate)) {
-    throw new OrderValidationError(`That delivery date is no longer available. We deliver ${describeDeliveryDays()} — please choose another date.`);
+  if (typeof deliveryDate !== "string" || !isDeliveryDateAvailable(deliveryDate, new Date(), schedule)) {
+    throw new OrderValidationError(`That delivery date is no longer available. We deliver ${describeDeliveryDays(schedule)} — please choose another date.`);
   }
 
   return deliveryDate;

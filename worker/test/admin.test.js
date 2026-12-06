@@ -163,7 +163,7 @@ test("the page loads without signing in, privately", async () => {
   assert.match(headers.get("Content-Type"), /text\/html/);
   assert.equal(headers.get("Cache-Control"), "no-store");
   assert.match(headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
-  assert.match(body, /<title>Orders · Kirana Bakehouse<\/title>/);
+  assert.match(body, /<title>Admin · Kirana Bakehouse<\/title>/);
 });
 
 test("orders need a signed-in session", async () => {

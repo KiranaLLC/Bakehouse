@@ -207,8 +207,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .order-actions > * { flex: 1; padding: 12px; font: inherit; font-weight: 600; text-align: center; text-decoration: none; border-radius: 999px; cursor: pointer; }
   .deliver { border: 2px solid var(--good); background: white; color: var(--good); }
   .deliver:disabled { opacity: .6; cursor: default; }
-  .email { border: 2px solid var(--terracotta); background: white; color: var(--terracotta) !important; font: inherit; font-weight: 600; }
-  .email.sent { border-color: var(--line); color: var(--muted) !important; }
   .sent-note { margin: 8px 0 0; font-size: .85rem; color: var(--muted); }
   .badge.moved { color: #8a5a00; }
   .move-note { margin: -4px 0 10px; font-size: .9rem; color: var(--muted); font-style: italic; }
@@ -216,7 +214,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .part-editor select, .part-editor input[type=date] { width: 100%; padding: 10px; font: inherit; border: 1px solid var(--line); border-radius: 8px; background: #fff; margin-bottom: 6px; }
   .move-hint { min-height: 1em; }
   .move-done { color: var(--good) !important; font-weight: 600; }
-  .move-email { display: block; margin: 6px 0 4px; color: var(--terracotta); }
   .part-list { list-style: none; margin: 0 0 12px; padding: 0; }
   .part-list li { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; font-weight: 600; }
   .part-list .mark { width: 1.1em; flex: none; text-align: center; }
@@ -290,10 +287,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 (function () {
 
   var state = { orders: [], delivered: {}, tab: "orders", drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "" };
-
-  // Where "a new drop is open" and reminder emails come from (they're sent to
-  // customers as BCC, so nobody sees anyone else's address).
-  var BAKERY_EMAIL = "hellokiranabakehouse@gmail.com";
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -404,8 +397,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       var data = results[0];
       state.orders = data.orders;
       state.today = data.today;
-      state.emailReady = Boolean(data.emailReady);
-      state.contact = data.contact || {};
       state.delivered = {};
       $("loading").hidden = true;
       $("signin").hidden = true;
@@ -552,8 +543,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       order.kind === "moved" ? null : el("dd", { text: money(order.totalCents) + paidExtras(order) })
     );
 
-    // Two separate actions: emailing doesn't mark the order, and marking
-    // doesn't open an email.
     var button = el("button", { class: "deliver", type: "button", text: doneLabel(order) });
     button.addEventListener("click", function () { markDelivered(order, button); });
 
@@ -572,10 +561,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       }),
       details,
       el("div", { class: "order-actions" },
-        order.email ? emailControl(order, "email") : null,
         button
       ),
-      order.emailedAt ? el("p", { class: "sent-note", text: "Email sent " + shortTime(order.emailedAt) }) : null,
       order.items.length ? partControl(order) : null,
       order.items.length && !order.unpaid ? moveControl(order) : null
     );
@@ -690,7 +677,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
             .map(function (entry) { return { name: entry.item.name, quantity: items[entry.item.name] }; });
           editor.replaceChildren(
             el("p", { class: "move-done", text: plural(result.moved, "loaf").replace("loafs", "loaves") + " moved to " + result.to + "." }),
-            order.email ? el("a", { class: "move-email", href: movedEmail(order, moved, result.to, !pickup ? "" : body.dropId ? where.options[where.selectedIndex].text.split(" · ")[0] : result.to + " (we'll confirm the time and place with you)"), text: "Email " + firstName(order) + " about the new day" }) : null,
             el("div", { class: "part-buttons" }, el("button", { type: "button", text: "Done", onclick: load }))
           );
         }).catch(function (problem) {
@@ -704,23 +690,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     });
 
     return wrap;
-  }
-
-  // A draft telling the customer their loaves are on a new day.
-  function movedEmail(order, items, dayLabel, pickupWhen) {
-    var lines = [
-      "Hi " + firstName(order) + ",",
-      "",
-      "Just letting you know we've moved your Kirana Bakehouse order" + (pickupWhen ? " to the pickup on " + pickupWhen : " to " + dayLabel) + ":",
-      ""
-    ].concat(items.map(function (item) { return item.quantity + " × " + item.name; })).concat([
-      "",
-      "It's already paid for, so there's nothing you need to do. If the new day doesn't work for you, just reply to this email.",
-      "",
-      "Thank you,",
-      "Kirana Bakehouse"
-    ]);
-    return mailto(order.email, [], "Your Kirana Bakehouse order has a new " + (pickupWhen ? "pickup" : "delivery") + " day", lines);
   }
 
   // "Part delivered…": how many of each loaf have gone out so far.
@@ -777,28 +746,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   // Every send asks first. Nothing goes out unless you press OK.
   var CHECK = "Send with Resend? This emails right away and can't be undone.\n\n";
 
-  // With email set up, the button sends the email itself; otherwise it opens a draft.
-  function emailControl(order, className) {
-    if (!state.emailReady) return el("a", { class: className, href: deliveredEmail(order), text: "Email " + firstName(order) });
-    var label = (order.emailedAt ? "Email again" : "Email " + firstName(order));
-    var button = el("button", { class: className + (order.emailedAt ? " sent" : ""), type: "button", text: label });
-    button.addEventListener("click", function () {
-      var what = order.fulfillment === "pickup" ? "\u201cready for pickup\u201d" : "\u201cdelivered\u201d";
-      if (!window.confirm(CHECK + "Send the " + what + " email to " + order.email + "?")) return;
-      button.disabled = true;
-      button.textContent = "Sending\u2026";
-      api("POST", "orders/" + order.id + "/email", {}).then(function (result) {
-        order.emailedAt = result.sentAt;
-        render();
-      }).catch(function (error) {
-        if (error.message === "signed-out") return;
-        button.textContent = label;
-        alertInCard(button, error.message);
-      });
-    });
-    return button;
-  }
-
   function shortTime(iso) {
     return new Date(iso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   }
@@ -818,7 +765,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     return el("article", { class: "card done" },
       el("p", { text: "✓ " + (order.name || "Order") + (order.fulfillment === "pickup" ? " picked up" : " delivered") }),
       el("div", { class: "actions" },
-        order.email ? emailControl(order, "") : null,
         undo
       )
     );
@@ -1282,36 +1228,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 
   /* ---------- Delivering ---------- */
 
-  // Website orders are people ("Hi Ben"); invoices are often businesses, so
-  // they keep the whole name ("Hi Office Catering Co").
-  function firstName(order) {
-    var name = (order.name || "").trim();
-    if (order.kind === "invoice") return name || "there";
-    return name.split(/\s+/)[0] || "there";
-  }
-
   function doneLabel(order) {
     return order.fulfillment === "pickup" ? "Mark picked up" : "Mark delivered";
-  }
-
-  // A ready-written email for the Mail app: "delivered", or "ready for pickup".
-  function deliveredEmail(order) {
-    if (order.fulfillment === "pickup") return pickupReadyEmail(order);
-    var lines = [
-      "Hi " + firstName(order) + ",",
-      "",
-      "Your Kirana Bakehouse order has just been delivered:",
-      ""
-    ].concat(order.items.map(function (item) { return item.quantity + " × " + item.name; })).concat([
-      "",
-      "We hope you enjoy it! If anything isn't right, just reply to this email.",
-      "",
-      "Thank you,",
-      "Kirana Bakehouse"
-    ]);
-    return "mailto:" + encodeURIComponent(order.email) +
-      "?subject=" + encodeURIComponent("Your Kirana Bakehouse order has been delivered") +
-      "&body=" + encodeURIComponent(lines.join("\r\n"));
   }
 
   function markDelivered(order, button) {
@@ -1326,96 +1244,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       button.textContent = doneLabel(order);
       button.after(el("p", { class: "error", text: error.message }));
     });
-  }
-
-  /* ---------- Pickup emails ---------- */
-
-  function mailto(to, bcc, subject, lines) {
-    return "mailto:" + encodeURIComponent(to) +
-      "?" + (bcc.length ? "bcc=" + encodeURIComponent(bcc.join(",")) + "&" : "") +
-      "subject=" + encodeURIComponent(subject) +
-      "&body=" + encodeURIComponent(lines.join("\r\n"));
-  }
-
-  // "Can't find us?" for pickup drafts (the same line the site's own emails use).
-  function findUsLines() {
-    var c = state.contact || {};
-    if (!c.instagram) return [];
-    return ["", "Questions? Just reply to this email, or DM us on Instagram @" + c.instagram + ".",
-      c.pickupPhone ? "Can't find us at pickup? Call or text " + c.pickupPhone + "." : "Can't find us at pickup? DM @" + c.instagram + " on Instagram; we check it during pickup."];
-  }
-
-  function dropFor(order) {
-    return (state.drops && state.drops.drops || []).filter(function (drop) { return String(drop.id) === String(order.dropId); })[0];
-  }
-
-  function placeLines(drop, fallbackAddress) {
-    if (!drop) return ["Where: " + fallbackAddress];
-    return ["Where: " + drop.locationName + ", " + drop.locationAddress].concat(drop.notes ? [drop.notes] : []);
-  }
-
-  // One customer: "your order is ready for pickup".
-  function pickupReadyEmail(order) {
-    var drop = dropFor(order);
-    var lines = [
-      "Hi " + firstName(order) + ",",
-      "",
-      "Your Kirana Bakehouse order is ready for pickup:",
-      ""
-    ].concat(order.items.map(function (item) { return item.quantity + " × " + item.name; })).concat([
-      "",
-      "When: " + order.pickupWhen
-    ]).concat(placeLines(drop, order.address)).concat(findUsLines()).concat([
-      "",
-      "See you soon!",
-      "Kirana Bakehouse"
-    ]);
-    return mailto(order.email, [], "Your Kirana Bakehouse order is ready for pickup", lines);
-  }
-
-  // Everyone on the notify list: a drop is open (or opening).
-  function announceEmail(drop) {
-    var emails = state.drops.subscriberEmails || [];
-    var opening = drop.status === "upcoming"
-      ? "Ordering opens " + drop.opensLabel + " and closes " + drop.closesLabel + "."
-      : "Ordering is open now and closes " + drop.closesLabel + ".";
-    var lines = [
-      "Hi friends,",
-      "",
-      "Our next pickup drop is here!",
-      "",
-      "When: " + drop.when
-    ].concat(placeLines(drop)).concat([
-      "",
-      opening,
-      "Order here: " + state.drops.orderPageUrl,
-      "",
-      "Loaves are limited, so order early. See you there!",
-      "Kirana Bakehouse",
-      "",
-      "(Don't want these emails? Just reply and let us know.)"
-    ]);
-    return { href: mailto(BAKERY_EMAIL, emails, "Pickup drop: " + drop.when, lines), count: emails.length };
-  }
-
-  // Everyone who ordered from a drop: a reminder before pickup.
-  function reminderEmail(drop) {
-    var emails = state.orders.filter(function (order) {
-      return order.fulfillment === "pickup" && String(order.dropId) === String(drop.id) && order.email && !state.delivered[order.id];
-    }).map(function (order) { return order.email; });
-    var unique = emails.filter(function (email, index) { return emails.indexOf(email) === index; });
-    var lines = [
-      "Hi there,",
-      "",
-      "A friendly reminder that your Kirana Bakehouse order will be ready for pickup:",
-      "",
-      "When: " + drop.when
-    ].concat(placeLines(drop)).concat(findUsLines()).concat([
-      "",
-      "See you there!",
-      "Kirana Bakehouse"
-    ]);
-    return { href: mailto(BAKERY_EMAIL, unique, "Reminder: your pickup " + drop.when, lines), count: unique.length };
   }
 
   /* ---------- Drops ---------- */
@@ -1452,10 +1280,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       listButton
     ));
 
-    if (data.emailReady) {
-      view.append(el("p", { class: "sent-note", text: "Emails go out by themselves: the new-drop email within an hour of ordering opening (and to anyone who joins the list that day), and pickup reminders from 5 pm the day before (and to anyone who orders after that). The buttons send to everyone now." }));
-    }
-
     if (state.subscribers) view.append(subscribersCard());
     if (state.editing === "new") view.append(dropForm(null));
 
@@ -1472,36 +1296,28 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     }
   }
 
-  // With email set up: buttons that send now, and a note of what has gone out.
-  function sendButton(drop, kind, count, label) {
-    var button = el("button", { type: "button", text: label + " (" + count + ")" });
+  // Everyone who ordered from this drop, comma-separated, ready to paste.
+  function copyEmailsButton(drop) {
+    var emails = drop.customerEmails || [];
+    if (!emails.length) return null;
+    var label = "Copy emails (" + emails.length + ")";
+    var button = el("button", { type: "button", text: label });
     button.addEventListener("click", function () {
-      var what = kind === "announce" ? "the \u201cnew drop is open\u201d email to " + plural(count, "person").replace("persons", "people") + " on the list" : "a pickup reminder to " + plural(count, "customer");
-      if (!window.confirm(CHECK + "Send " + what + "?")) return;
-      button.disabled = true;
-      button.textContent = "Sending\u2026";
-      api("POST", "drops/" + drop.id + "/" + kind, {}).then(reloadDrops).catch(function (error) {
-        if (error.message === "signed-out") return;
-        button.textContent = label + " (" + count + ")";
-        alertInCard(button, error.message);
-      });
+      var text = emails.join(", ");
+      var shown = function (message) {
+        button.textContent = message;
+        setTimeout(function () { button.textContent = label; }, 2000);
+      };
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(function () { shown("Copied!"); }, function () { window.prompt("Copy these emails:", text); });
+      } else {
+        window.prompt("Copy these emails:", text);
+      }
     });
     return button;
   }
 
-  function sentLine(drop) {
-    var parts = [];
-    if (drop.announced) parts.push("New-drop email sent to " + plural(drop.announced.recipients, "person").replace("persons", "people") + " " + shortTime(drop.announced.sentAt));
-    if (drop.reminded) parts.push("Reminder sent to " + plural(drop.reminded.recipients, "customer") + " " + shortTime(drop.reminded.sentAt));
-    return parts.length ? el("p", { class: "sent-note", text: parts.join(" \u00b7 ") }) : null;
-  }
-
   function dropCard(drop) {
-    var announce = announceEmail(drop);
-    var remind = reminderEmail(drop);
-    var emailReady = state.drops.emailReady;
-    var openOrSoon = drop.status === "open" || drop.status === "upcoming";
-    var customers = emailReady ? drop.customerCount || 0 : remind.count;
     var share = drop.loafLimit ? Math.min(100, Math.round(drop.booked / drop.loafLimit * 100)) : 0;
 
     var edit = el("button", { class: "quiet", type: "button", text: "Edit" });
@@ -1526,12 +1342,10 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       drop.cancelled ? null : el("div", { class: "meter", "aria-hidden": "true" }, el("span", { style: "width:" + share + "%" })),
       drop.cancelled ? null : el("p", { class: "where", text: drop.booked + " of " + drop.loafLimit + " loaves booked" }),
       el("div", { class: "drop-actions" },
-        openOrSoon && announce.count ? (emailReady ? sendButton(drop, "announce", announce.count, drop.announced ? "Email list again" : "Email notify list") : el("a", { href: announce.href, text: "Email notify list (" + announce.count + ")" })) : null,
-        !drop.cancelled && customers ? (emailReady ? sendButton(drop, "remind", customers, drop.reminded ? "Remind again" : "Remind customers") : el("a", { href: remind.href, text: "Remind customers (" + remind.count + ")" })) : null,
+        copyEmailsButton(drop),
         edit,
         cancel
-      ),
-      emailReady ? sentLine(drop) : null
+      )
     );
   }
 
@@ -1564,10 +1378,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       notes: input("drop-notes", "text", drop ? drop.notes : d.notes, { maxlength: "300" }),
       opens: input("drop-opens", "datetime-local", drop ? drop.opensLocal : data.nowLocal, { required: "required" }),
       closes: input("drop-closes", "datetime-local", drop ? drop.closesLocal : closesDefault(pickupDate), { required: "required" }),
-      limit: input("drop-limit", "number", drop ? drop.loafLimit : d.loafLimit, { required: "required", min: "1", max: "500", inputmode: "numeric" }),
-      announce: input("drop-announce", "checkbox", "", {})
+      limit: input("drop-limit", "number", drop ? drop.loafLimit : d.loafLimit, { required: "required", min: "1", max: "500", inputmode: "numeric" })
     };
-    f.announce.checked = drop ? drop.announce !== false : true;
 
     // A new drop's closing time follows its date until it's changed by hand.
     var closesTouched = Boolean(drop);
@@ -1603,7 +1415,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
         locationName: f.name.value, locationAddress: f.address.value, notes: f.notes.value,
         opensLocal: f.opens.value, closesLocal: f.closes.value, loafLimit: Number(f.limit.value)
       };
-      if (data.emailReady) body.announce = f.announce.checked;
       api("POST", drop ? "drops/" + drop.id : "drops", body).then(function () {
         state.editing = null;
         return reloadDrops();

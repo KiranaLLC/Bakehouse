@@ -187,6 +187,17 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .tag.pick { background: #dfe9f4; color: #2f5d8a; }
   .tag.extra { background: #fbefd9; color: var(--warn); }
   .tag.off { color: var(--muted); padding-left: 0; }
+  /* Not choosable on the order page right now: outlined, not filled. */
+  .tag.later { background: transparent; box-shadow: inset 0 0 0 1px currentColor; opacity: .7; font-weight: 600; }
+  .month-day .dots i.later { background: transparent; box-shadow: inset 0 0 0 1.5px var(--good); }
+  .month-day .dots i.p.later { box-shadow: inset 0 0 0 1.5px #2f5d8a; }
+  .month-day .top { display: flex; align-items: center; justify-content: space-between; gap: 4px; align-self: stretch; }
+  .month-day.live { background: #e9f4e4; border-color: #9cc79a; }
+  .live-badge { font-size: .6rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: white; background: var(--good); border-radius: 999px; padding: 1px 6px; line-height: 1.4; }
+  .live-chip { display: inline-block; font-size: .78rem; font-weight: 700; border-radius: 999px; padding: 2px 10px; background: #e3f0e3; color: var(--good); }
+  .live-chip.not { background: #ece6d6; color: var(--muted); }
+  .month-legend .sw.outline { background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--good); border: 0; }
+  .month-legend .sw.live { background: #e9f4e4; border-color: #9cc79a; }
   .month-day .count { font-size: .75rem; margin-top: auto; }
   .month-day .dots { display: none; gap: 3px; margin-top: auto; }
   .month-day .dots i { width: 7px; height: 7px; border-radius: 50%; display: block; }
@@ -230,7 +241,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     .cal-layout { grid-template-columns: 1fr; }
     .month-grid { gap: 4px; }
     .month-day { min-height: 50px; padding: 4px; align-items: center; }
-    .month-day .tag, .month-day .count { display: none; }
+    .month-day .tag, .month-day .count, .live-badge { display: none; }
+    .month-day .top { justify-content: center; }
     .month-day .dots { display: flex; }
     .month-legend .notify { margin-left: 0; }
   }
@@ -1279,6 +1291,24 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     return days.length ? days.map(function (day) { return WEEKDAY_NAMES[day].slice(0, 3); }).join(", ") : "no usual days";
   }
 
+  // The delivery days customers can choose on the order page right now:
+  // from today + days' notice, for "book up to" days.
+  function bookingWindow() {
+    var s = state.schedule;
+    if (!s) return null;
+    return { first: addDays(today(), s.noticeDays), last: addDays(today(), s.noticeDays + s.bookAheadDays - 1) };
+  }
+
+  function isLiveDelivery(date) {
+    var range = bookingWindow();
+    return Boolean(range) && deliveryOn(date).delivering && date >= range.first && date <= range.last;
+  }
+
+  // A pickup customers can order from right now.
+  function isLivePickup(drop) {
+    return !drop.cancelled && drop.status === "open";
+  }
+
   function pickupsOn(date) {
     return ((state.drops && state.drops.drops) || []).filter(function (drop) { return drop.pickupDate === date; });
   }
@@ -1357,7 +1387,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       el("div", { class: "month-head" }, prev, el("h2", { text: label }), next),
       el("div", { class: "month-grid" }, ...cells),
       el("div", { class: "month-legend" },
-        el("span", {}, el("span", { class: "sw", style: "background:#e3f0e3" }), "Delivery"),
+        el("span", {}, el("span", { class: "sw live" }), "Live: customers can order for this day"),
+        el("span", {}, el("span", { class: "sw outline" }), "Not open to customers yet"),
         el("span", {}, el("span", { class: "sw", style: "background:#dfe9f4" }), "Pickup"),
         el("span", {}, el("span", { class: "sw", style: "background:#fbefd9" }), "Extra day"),
         el("span", {}, el("span", { class: "sw", style: "background:repeating-linear-gradient(135deg,#f6efda,#f6efda 3px,#efe6cc 3px,#efe6cc 6px)" }), "Day off"),
@@ -1372,31 +1403,35 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     var pickups = pickupsOn(date).filter(function (drop) { return !drop.cancelled; });
     var orders = ordersOn(date).filter(function (order) { return !state.delivered[order.id]; });
     var loaves = loafCount(orders);
-    var classes = "month-day" + (past ? " past" : "") + (date === now ? " today" : "") + (!past && delivery.off ? " off" : "") + (date === state.chosenDate ? " chosen" : "");
+    var liveDay = !past && (isLiveDelivery(date) || pickups.some(isLivePickup));
+    var classes = "month-day" + (past ? " past" : "") + (date === now ? " today" : "") + (!past && delivery.off ? " off" : "") + (liveDay ? " live" : "") + (date === state.chosenDate ? " chosen" : "");
 
     var tags = [];
     var dots = [];
     if (!past) {
       if (delivery.delivering) {
-        tags.push(el("span", { class: "tag " + (delivery.extra ? "extra" : "del"), text: delivery.extra ? "Extra" : "Delivery" }));
-        dots.push(el("i", { class: "d" }));
+        var live = isLiveDelivery(date);
+        tags.push(el("span", { class: "tag " + (delivery.extra ? "extra" : "del") + (live ? "" : " later"), text: delivery.extra ? "Extra" : "Delivery" }));
+        dots.push(el("i", { class: "d" + (live ? "" : " later") }));
       }
       if (delivery.off) tags.push(el("span", { class: "tag off", text: "Day off" }));
     }
     if (pickups.length) {
-      tags.push(el("span", { class: "tag pick", text: "Pickup" }));
-      dots.push(el("i", { class: "p" }));
+      var pickupLive = pickups.some(isLivePickup);
+      tags.push(el("span", { class: "tag pick" + (pickupLive ? "" : " later"), text: "Pickup" }));
+      dots.push(el("i", { class: "p" + (pickupLive ? "" : " later") }));
     }
     if (orders.length) dots.push(el("i", { class: "o" }));
 
     var described = [longDate(date)];
-    if (delivery.delivering) described.push(delivery.extra ? "extra delivery day" : "delivery");
+    if (delivery.delivering) described.push((delivery.extra ? "extra delivery day" : "delivery") + (isLiveDelivery(date) ? ", open to customers" : ", not open to customers"));
     if (delivery.off) described.push("day off");
     if (pickups.length) described.push("pickup");
     if (orders.length) described.push(plural(orders.length, "order"));
 
+    if (liveDay) described.push("live");
     var cell = el("button", { type: "button", class: classes, "aria-label": described.join(", "), "aria-pressed": String(date === state.chosenDate) },
-      el("span", { class: "n", text: String(n) }),
+      el("span", { class: "top" }, el("span", { class: "n", text: String(n) }), liveDay ? el("span", { class: "live-badge", text: "Live" }) : null),
       ...tags,
       orders.length ? el("span", { class: "count", text: plural(orders.length, "order") + " · " + loavesText(loaves) }) : null,
       el("span", { class: "dots" }, ...dots)
@@ -1517,6 +1552,9 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     return el("div", {},
       el("div", { class: "switch-row" },
         el("div", { class: "seg", role: "group", "aria-label": "Delivery on this day" }, on, off),
+        delivery.delivering
+          ? el("span", { class: "live-chip" + (isLiveDelivery(date) ? "" : " not"), text: isLiveDelivery(date) ? "Live on the order page" : "Not on the order page yet" })
+          : null,
         el("span", { class: "muted", text: delivery.usual ? "A usual delivery day" : "Not a usual delivery day" })
       ),
       hint

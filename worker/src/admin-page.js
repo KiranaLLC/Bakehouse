@@ -258,6 +258,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .seg.view button[aria-pressed="true"] { background: var(--deep-brown); color: var(--cream); }
   .view-all { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: -6px 0 14px; color: var(--muted); font-size: .9rem; }
   .view-all .seg.view { margin: 0; }
+  .view-all.tucked { margin-top: 0; }
+  .view-all .cal-toggle { padding: 6px 14px; font: inherit; font-size: .88rem; font-weight: 600; border-radius: 999px; border: 1px solid var(--line); background: white; color: var(--muted); cursor: pointer; }
   .prep-days { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; align-items: start; }
   @media (max-width: 960px) { .prep-days { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   /* Phones: days in a row you swipe through, a little of the next one showing. */
@@ -622,7 +624,15 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       days.forEach(function (day) { state.bakeView[day.date] = bake; });
       render();
     }, "Show every day as");
-    view.append(prepCalendar(calendarDays, "orders-day-"), el("div", { class: "view-all" }, el("span", { text: "All days:" }), allSwitch), grid);
+    // The calendar can be tucked away to see just the orders (remembered on this device).
+    var calendarHidden = ordersCalendarHidden();
+    var calToggle = el("button", { type: "button", class: "cal-toggle", "aria-expanded": String(!calendarHidden), text: calendarHidden ? "Show calendar" : "Hide calendar" });
+    calToggle.addEventListener("click", function () {
+      setOrdersCalendarHidden(!calendarHidden);
+      render();
+    });
+    if (!calendarHidden) view.append(prepCalendar(calendarDays, "orders-day-"));
+    view.append(el("div", { class: "view-all" + (calendarHidden ? " tucked" : "") }, el("span", { text: "All days:" }), allSwitch, calToggle), grid);
 
     days.forEach(function (day) {
       var open = day.orders.filter(function (order) { return !state.delivered[order.id]; });
@@ -639,6 +649,19 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
           : day.orders.map(function (order) { return state.delivered[order.id] ? deliveredCard(order) : orderCard(order); }))
       ));
     });
+  }
+
+  // Hidden or shown, kept in this browser so it stays that way next visit.
+  function ordersCalendarHidden() {
+    if (state.ordersCalendarHidden === undefined) {
+      try { state.ordersCalendarHidden = localStorage.getItem("kirana-orders-calendar") === "hidden"; } catch (error) { state.ordersCalendarHidden = false; }
+    }
+    return state.ordersCalendarHidden;
+  }
+
+  function setOrdersCalendarHidden(hidden) {
+    state.ordersCalendarHidden = hidden;
+    try { localStorage.setItem("kirana-orders-calendar", hidden ? "hidden" : "shown"); } catch (error) { /* private mode: just this visit */ }
   }
 
   // "Orders" / "Bake list": which way a day (or every day) is shown.

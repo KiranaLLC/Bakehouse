@@ -8,7 +8,8 @@
     "deploy": "wrangler deploy",
     "dev:orders": "wrangler dev --config wrangler.orders.toml",
     "deploy:orders": "wrangler deploy --config wrangler.orders.toml",
-    "test": "node --test"
+    "test": "node --test",
+    "dates": "node scripts/delivery-dates.js"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

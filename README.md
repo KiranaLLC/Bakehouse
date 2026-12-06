@@ -363,24 +363,45 @@ single-use coupon named after the code.
 
 ### Updating the worker later
 
-If `worker/`, `macros.js` or `delivery-rules.js` change (for example new
+If `worker/`, `macros.js`, `delivery-rules.js` or `delivery-dates.js` change (for example new
 prices or delivery zones), run `npx wrangler deploy` from the `worker` folder
 again so the worker picks up the new values. The website itself updates
 whenever `main` is pushed to GitHub, as before.
 
 ## What to edit
 
-All in `macros.js`:
+### Delivery days
+
+Everything about which days you deliver is in `delivery-dates.js`, in plain words:
+
+| What | Setting |
+| --- | --- |
+| The days of the week you normally deliver | `usualDays: ["Wednesday", "Thursday", "Friday"]` |
+| Days you won't deliver (holidays, trips) | `noDelivery: ["2026-12-11", "2026-12-24 to 2026-12-26"]` |
+| One-off extra days you will deliver | `extraDays: ["2026-12-19"]` |
+| How many days' notice you need | `noticeDays: 3` |
+| How many days ahead customers can book | `bookAheadDays: 15` |
+
+Then:
+
+1. From the `worker` folder, run `npm run dates`. It flags typos and lists the
+   dates customers will be offered.
+2. Bump the `?v=` number in `order.html` and `success.html` (see below).
+3. Push to GitHub, and run `npm run deploy` from the `worker` folder.
+
+### Everything else
+
+In `macros.js`:
 
 | What | Where |
 | --- | --- |
 | Menu items, prices (in cents), descriptions, ingredients, photos, max per order | `PRODUCTS` (and `BASE_INGREDIENTS` for what every loaf shares) |
-| Delivery days, closed dates (holidays), delivery window, how many days ahead customers must order, how far ahead they can book, loaves per day | `DELIVERY` |
+| Delivery window, loaves per day | `DELIVERY` |
 | Tip percentages offered, maximum tip | `TIP` |
 | Kitchen address, delivery radius, fee per distance zone, free-delivery threshold | `DELIVERY_SERVICE` |
 | The worker's address | `WORKER_URL` |
 
-After changing `order.js`, `success.js`, `macros.js` or `delivery-rules.js`,
+After changing `order.js`, `success.js`, `macros.js`, `delivery-rules.js` or `delivery-dates.js`,
 bump the `?v=` number in `order.html` and `success.html` (it appears in the
 `importmap` and the `<script>` tag) so browsers load the new scripts instead
 of a cached copy.

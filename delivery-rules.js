@@ -3,6 +3,7 @@
  * server, so what the customer sees is exactly what they are charged.
  */
 import { DELIVERY, DELIVERY_SERVICE, MONEY, PRODUCTS, SERVICE_FEE } from "./macros.js";
+import { DELIVERY_DATES } from "./delivery-dates.js";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -34,20 +35,84 @@ export function formatDeliveryDate(value) {
   return new Date(`${value}T00:00:00Z`).toLocaleDateString(DELIVERY.locale, { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
 }
 
+/*
+  Reading delivery-dates.js. Anything it can't make
+  sense of (a misspelt day, a date like "12/11") is
+  left out rather than breaking the order page, and
+  checkDeliveryDates() lists it so `npm run dates`
+  and the tests catch it.
+*/
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isRealDate(value) {
+  return DATE.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+}
+
+// "2026-12-11" or "2026-12-02 to 2026-12-04" → { from, to }, or null.
+function parseDates(entry) {
+  const [from, to = from, extra] = String(entry).split(/\s+to\s+/i).map(part => part.trim());
+  if (extra !== undefined || !isRealDate(from) || !isRealDate(to) || to < from) return null;
+  return { from, to };
+}
+
+function readSchedule(config = DELIVERY_DATES) {
+  const problems = [];
+  const days = new Set();
+  for (const name of config.usualDays || []) {
+    const day = WEEKDAYS.indexOf(String(name).trim().toLowerCase());
+    if (day === -1) problems.push(`usualDays: "${name}" isn't a day of the week`);
+    else days.add(day);
+  }
+  const ranges = list => (config[list] || []).flatMap(entry => {
+    const range = parseDates(entry);
+    if (!range) problems.push(`${list}: "${entry}" should look like "2026-12-11" or "2026-12-02 to 2026-12-04"`);
+    return range ? [range] : [];
+  });
+  const noDelivery = ranges("noDelivery");
+  const extraDays = ranges("extraDays");
+  for (const key of ["noticeDays", "bookAheadDays"]) {
+    if (!Number.isInteger(config[key]) || config[key] < 0) problems.push(`${key} should be a whole number, like 3`);
+  }
+  const noticeDays = Number.isInteger(config.noticeDays) && config.noticeDays >= 0 ? config.noticeDays : 3;
+  const bookAheadDays = Number.isInteger(config.bookAheadDays) && config.bookAheadDays >= 0 ? config.bookAheadDays : 15;
+  return { days, noDelivery, extraDays, noticeDays, bookAheadDays, problems };
+}
+
+const SCHEDULE = readSchedule();
+if (SCHEDULE.problems.length && typeof console !== "undefined") {
+  console.error("delivery-dates.js: " + SCHEDULE.problems.join("; "));
+}
+
+// Mistakes in delivery-dates.js, in plain words (empty when it's all fine).
+export function checkDeliveryDates(config) {
+  return (config ? readSchedule(config) : SCHEDULE).problems;
+}
+
+// How many days ahead of today a customer can book, at most.
+export function deliveryLookaheadDays() {
+  return SCHEDULE.noticeDays + SCHEDULE.bookAheadDays;
+}
+
+// Is this "YYYY-MM-DD" a delivery day (ignoring how far ahead it is)?
+export function isDeliveryDay(value, schedule = SCHEDULE) {
+  const within = ({ from, to }) => value >= from && value <= to;
+  if (schedule.noDelivery.some(within)) return false;
+  return schedule.days.has(new Date(`${value}T00:00:00Z`).getUTCDay()) || schedule.extraDays.some(within);
+}
+
 /**
  * Every date a customer can currently choose, as { value: "YYYY-MM-DD", label }.
+ * Pass a config (shaped like delivery-dates.js) to try one out.
  */
-export function getDeliveryDates(now = new Date()) {
+export function getDeliveryDates(now = new Date(), config) {
+  const schedule = config ? readSchedule(config) : SCHEDULE;
   const today = bakeryToday(now);
   const dates = [];
 
-  for (let offset = DELIVERY.firstAvailableOffsetDays; offset < DELIVERY.firstAvailableOffsetDays + DELIVERY.bookingWindowDays; offset++) {
-    const date = new Date(today + offset * MS_PER_DAY);
-    if (DELIVERY.unavailableDays.includes(date.getUTCDay())) continue;
-
-    const value = date.toISOString().slice(0, 10);
-    if (DELIVERY.closedDates.some(({ from, to }) => value >= from && value <= to)) continue;
-    dates.push({ value, label: formatDeliveryDate(value) });
+  for (let offset = schedule.noticeDays; offset < schedule.noticeDays + schedule.bookAheadDays; offset++) {
+    const value = new Date(today + offset * MS_PER_DAY).toISOString().slice(0, 10);
+    if (isDeliveryDay(value, schedule)) dates.push({ value, label: formatDeliveryDate(value) });
   }
 
   return dates;
@@ -62,11 +127,11 @@ export function formatDeliverySlot(value) {
   return `${formatDeliveryDate(value)}, ${DELIVERY.windowLabel}`;
 }
 
-// e.g. "Wednesdays, Thursdays, Fridays"
+// e.g. "Wednesdays, Thursdays, Fridays" (the usual days in delivery-dates.js)
 export function describeDeliveryDays() {
   const sunday = Date.UTC(2024, 0, 7);
   return [1, 2, 3, 4, 5, 6, 0]
-    .filter(day => !DELIVERY.unavailableDays.includes(day))
+    .filter(day => SCHEDULE.days.has(day))
     .map(day => `${new Date(sunday + day * MS_PER_DAY).toLocaleDateString(DELIVERY.locale, { timeZone: "UTC", weekday: "long" })}s`)
     .join(", ");
 }

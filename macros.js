@@ -234,19 +234,9 @@ export const DELIVERY = Object.freeze({
   // Dates are always calculated in the bakery's time zone so the server
   // (which may run in UTC) and the customer's browser agree on "today".
   timeZone: "America/Los_Angeles",
-  firstAvailableOffsetDays: 3,
-  bookingWindowDays: 15,
   // Most loaves we can bake for one delivery day, across all orders.
   dailyLoafLimit: 10,
-  // Sunday = 0 … Saturday = 6
-  unavailableDays: Object.freeze([0, 1, 2, 6]),
-  // Dates we're closed (holidays, trips). Inclusive, YYYY-MM-DD.
-  closedDates: Object.freeze([
-    Object.freeze({ from: "2026-11-13", to: "2026-11-13" }),
-    Object.freeze({ from: "2026-10-22", to: "2026-10-29" }),
-    Object.freeze({ from: "2026-12-02", to: "2026-12-04" }),
-    Object.freeze({ from: "2026-12-11", to: "2026-12-11" })
-  ]),
+  // Which days you deliver, days off and extra days are in delivery-dates.js.
   // Deliveries are made within this window on the chosen day.
   windowLabel: "between 2 pm and 4 pm",
   state: "CA",

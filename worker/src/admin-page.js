@@ -252,6 +252,12 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .prep-part { margin-top: 16px; padding-top: 12px; border-top: 2px solid var(--line); }
   body.wide main { max-width: 1200px; }
   .prep-day .day { flex-direction: column; align-items: flex-start; gap: 2px; }
+  /* Orders tab: each day flips between its orders and what to bake. */
+  .seg.view { border-color: var(--deep-brown); margin: 2px 0 10px; }
+  .seg.view button { padding: 6px 14px; font-size: .88rem; }
+  .seg.view button[aria-pressed="true"] { background: var(--deep-brown); color: var(--cream); }
+  .view-all { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: -6px 0 14px; color: var(--muted); font-size: .9rem; }
+  .view-all .seg.view { margin: 0; }
   .prep-days { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; align-items: start; }
   @media (max-width: 960px) { .prep-days { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   /* Phones: days in a row you swipe through, a little of the next one showing. */
@@ -381,7 +387,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <script>
 (function () {
 
-  var state = { orders: [], delivered: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, settingsOpen: false, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "" };
+  var state = { orders: [], delivered: {}, bakeView: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, settingsOpen: false, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "" };
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -610,15 +616,79 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     var calendarDays = days.map(function (day) {
       return { date: day.date, label: day.label, orders: day.orders.filter(function (order) { return !state.delivered[order.id]; }) };
     }).filter(function (day) { return day.orders.length; });
-    view.append(prepCalendar(calendarDays, "orders-day-"), grid);
+    // Every day at once: orders or bake lists.
+    var allBake = days.every(function (day) { return state.bakeView[day.date]; });
+    var allSwitch = viewSwitch(allBake, function (bake) {
+      days.forEach(function (day) { state.bakeView[day.date] = bake; });
+      render();
+    }, "Show every day as");
+    view.append(prepCalendar(calendarDays, "orders-day-"), el("div", { class: "view-all" }, el("span", { text: "All days:" }), allSwitch), grid);
 
     days.forEach(function (day) {
       var open = day.orders.filter(function (order) { return !state.delivered[order.id]; });
+      var bake = Boolean(state.bakeView[day.date]);
+      var daySwitch = viewSwitch(bake, function (next) {
+        state.bakeView[day.date] = next;
+        render();
+      }, "Show " + day.label + " as");
       grid.append(el("div", { class: "prep-day", id: "orders-day-" + day.date },
         dayHeading(day, plural(open.length, "order") + " · " + plural(loafCount(open), "loaf").replace("loafs", "loaves")),
-        ...day.orders.map(function (order) { return state.delivered[order.id] ? deliveredCard(order) : orderCard(order); })
+        daySwitch,
+        ...(bake
+          ? [open.length ? bakeCard(open) : el("p", { class: "empty", text: "Everything for this day has gone out." })]
+          : day.orders.map(function (order) { return state.delivered[order.id] ? deliveredCard(order) : orderCard(order); }))
       ));
     });
+  }
+
+  // "Orders" / "Bake list": which way a day (or every day) is shown.
+  function viewSwitch(bake, onChange, label) {
+    var orders = el("button", { type: "button", "aria-pressed": String(!bake), text: "Orders" });
+    var list = el("button", { type: "button", "aria-pressed": String(bake), text: "Bake list" });
+    orders.addEventListener("click", function () { if (bake) onChange(false); });
+    list.addEventListener("click", function () { if (!bake) onChange(true); });
+    return el("div", { class: "seg view", role: "group", "aria-label": label }, orders, list);
+  }
+
+  // What to bake for some orders: each loaf and how many, still to go out.
+  // With delivery and pickup on the same day, the split follows the total.
+  function bakeCard(orders) {
+    function counts(list) {
+      var totals = {};
+      list.forEach(function (order) {
+        order.items.forEach(function (item) {
+          var left = item.quantity - (item.delivered || 0);
+          if (left > 0) totals[item.name] = (totals[item.name] || 0) + left;
+        });
+      });
+      return totals;
+    }
+    function rows(totals) {
+      var names = Object.keys(totals).sort(function (a, b) { return totals[b] - totals[a] || a.localeCompare(b); });
+      return el("ul", { class: "prep-list" }, ...names.map(function (name) {
+        return el("li", {}, el("span", { text: name }), el("span", { class: "count", text: String(totals[name]) }));
+      }));
+    }
+    function loaves(count) { return plural(count, "loaf").replace("loafs", "loaves"); }
+
+    var delivery = orders.filter(function (order) { return order.fulfillment !== "pickup"; });
+    var pickup = orders.filter(function (order) { return order.fulfillment === "pickup"; });
+    var both = delivery.length && pickup.length;
+    function part(label, badge, list) {
+      return el("div", { class: "prep-part" },
+        el("h4", {},
+          el("span", {}, el("span", { class: "badge " + badge, text: label }), " ", el("span", { class: "muted", text: plural(list.length, "order") })),
+          el("span", { text: loaves(loafCount(list)) })
+        ),
+        rows(counts(list))
+      );
+    }
+    return el("div", { class: "card" },
+      rows(counts(orders)),
+      el("div", { class: "prep-total" }, el("span", { text: "Total" }), el("span", { text: loaves(loafCount(orders)) })),
+      both ? part("Delivery", "delivery", delivery) : null,
+      both ? part("Pickup", "pickup", pickup) : null
+    );
   }
 
   function orderCard(order) {

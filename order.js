@@ -956,32 +956,9 @@ DELIVERY DATES
 
 function renderDeliveryDates() {
 
-  const select =
-    fields.deliveryDate;
-
-  getDeliveryDates().forEach(({ value, label }) => {
-
-    const option =
-      document.createElement("option");
-
-    option.value =
-      value;
-
-    option.textContent =
-      label;
-
-    option.dataset.label =
-      label;
-
-    select.appendChild(option);
-
-  });
-
-  renderDatePicker();
-
-  document.querySelectorAll(".delivery-days").forEach(element => {
-    element.textContent = describeDeliveryDays();
-  });
+  // The starting schedule from macros.js, until the server sends the one set
+  // on the admin page's Calendar tab (see loadCapacity).
+  setDeliveryDateOptions(getDeliveryDates(), describeDeliveryDays());
 
   document.querySelectorAll(".delivery-window").forEach(element => {
     element.textContent = DELIVERY.windowLabel;
@@ -996,6 +973,43 @@ function renderDeliveryDates() {
 
 }
 
+
+// Fills the hidden date select (and the date cards) with these dates,
+// keeping the customer's choice if it's still there.
+function setDeliveryDateOptions(dates, deliveryDays) {
+
+  const select =
+    fields.deliveryDate;
+
+  const current = [...select.options].filter(option => option.value).map(option => option.value).join(",");
+  const next = dates.map(({ value }) => value).join(",");
+
+  if (current !== next) {
+
+    const chosen = select.value;
+    [...select.options].filter(option => option.value).forEach(option => option.remove());
+
+    dates.forEach(({ value, label }) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      option.dataset.label = label;
+      select.appendChild(option);
+    });
+
+    select.value = dates.some(({ value }) => value === chosen) ? chosen : "";
+    renderDatePicker();
+    if (chosen && select.value !== chosen) select.dispatchEvent(new Event("change"));
+
+  }
+
+  if (deliveryDays) {
+    document.querySelectorAll(".delivery-days").forEach(element => {
+      element.textContent = deliveryDays;
+    });
+  }
+
+}
 
 /*
 ==================================================
@@ -1106,6 +1120,8 @@ async function loadCapacity() {
     const response = await fetch(`${API.origin}${API.capacity}${exclude ? `?exclude=${encodeURIComponent(exclude)}` : ""}`);
     if (!response.ok) return;
     const data = await response.json();
+    // The server's dates follow the schedule set on the admin page.
+    if (data.dates.every(({ label }) => label)) setDeliveryDateOptions(data.dates, data.deliveryDays);
     capacity = Object.fromEntries(data.dates.map(({ value, remaining }) => [value, remaining]));
   } catch {
     return;

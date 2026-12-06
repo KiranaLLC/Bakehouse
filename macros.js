@@ -234,6 +234,9 @@ export const DELIVERY = Object.freeze({
   // Dates are always calculated in the bakery's time zone so the server
   // (which may run in UTC) and the customer's browser agree on "today".
   timeZone: "America/Los_Angeles",
+  // Starting values for the delivery schedule. After the first visit to the
+  // admin page, the schedule lives in the database and is changed on its
+  // Calendar tab; editing these four then changes nothing.
   firstAvailableOffsetDays: 3,
   bookingWindowDays: 15,
   // Most loaves we can bake for one delivery day, across all orders.

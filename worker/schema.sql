@@ -139,3 +139,20 @@ CREATE TABLE IF NOT EXISTS gift_card_orders (
 
 CREATE INDEX IF NOT EXISTS gift_card_uses_card ON gift_card_uses (gift_card_id);
 CREATE INDEX IF NOT EXISTS gift_card_uses_session ON gift_card_uses (session_id);
+
+-- The delivery schedule, changed on the admin page's Calendar tab (see
+-- worker/src/schedule.js, which also creates these if they're missing and
+-- fills them from DELIVERY in macros.js the first time).
+CREATE TABLE IF NOT EXISTS delivery_schedule (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  usual_days TEXT NOT NULL,               -- weekdays, Sunday = 0: "3,4,5"
+  notice_days INTEGER NOT NULL,
+  book_ahead_days INTEGER NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS delivery_days (
+  date TEXT PRIMARY KEY,                  -- YYYY-MM-DD
+  kind TEXT NOT NULL CHECK (kind IN ('off', 'extra')),
+  updated_at TEXT NOT NULL
+);

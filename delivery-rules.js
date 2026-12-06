@@ -34,27 +34,67 @@ export function formatDeliveryDate(value) {
   return new Date(`${value}T00:00:00Z`).toLocaleDateString(DELIVERY.locale, { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
 }
 
+/*
+  The delivery schedule: which weekdays are usual
+  delivery days, single dates off or extra, and how
+  far ahead customers can book. The live one is kept
+  in the database and changed from the admin
+  calendar (worker/src/schedule.js); the starting
+  values in DELIVERY (macros.js) are used until then,
+  and on the order page until the server answers.
+
+    { usualDays: [3, 4, 5],          // Sunday = 0 … Saturday = 6
+      offDates: ["2026-12-11", …],   // no delivery, even if usual
+      extraDates: ["2026-12-19", …], // delivery, even if not usual
+      noticeDays: 3, bookAheadDays: 15 }
+*/
+export function defaultSchedule() {
+  const offDates = [];
+  for (const { from, to } of DELIVERY.closedDates) {
+    for (let day = Date.parse(`${from}T00:00:00Z`); day <= Date.parse(`${to}T00:00:00Z`); day += MS_PER_DAY) {
+      offDates.push(new Date(day).toISOString().slice(0, 10));
+    }
+  }
+  return {
+    usualDays: [0, 1, 2, 3, 4, 5, 6].filter(day => !DELIVERY.unavailableDays.includes(day)),
+    offDates,
+    extraDates: [],
+    noticeDays: DELIVERY.firstAvailableOffsetDays,
+    bookAheadDays: DELIVERY.bookingWindowDays
+  };
+}
+
+const DEFAULT_SCHEDULE = defaultSchedule();
+
+// Is "YYYY-MM-DD" a delivery day on this schedule (however far ahead it is)?
+// A date off beats an extra date.
+export function isDeliveryDay(value, schedule = DEFAULT_SCHEDULE) {
+  if (schedule.offDates.includes(value)) return false;
+  return schedule.usualDays.includes(new Date(`${value}T00:00:00Z`).getUTCDay()) || schedule.extraDates.includes(value);
+}
+
+// The furthest ahead of today a customer can book, in days.
+export function deliveryLookaheadDays(schedule = DEFAULT_SCHEDULE) {
+  return schedule.noticeDays + schedule.bookAheadDays;
+}
+
 /**
  * Every date a customer can currently choose, as { value: "YYYY-MM-DD", label }.
  */
-export function getDeliveryDates(now = new Date()) {
+export function getDeliveryDates(now = new Date(), schedule = DEFAULT_SCHEDULE) {
   const today = bakeryToday(now);
   const dates = [];
 
-  for (let offset = DELIVERY.firstAvailableOffsetDays; offset < DELIVERY.firstAvailableOffsetDays + DELIVERY.bookingWindowDays; offset++) {
-    const date = new Date(today + offset * MS_PER_DAY);
-    if (DELIVERY.unavailableDays.includes(date.getUTCDay())) continue;
-
-    const value = date.toISOString().slice(0, 10);
-    if (DELIVERY.closedDates.some(({ from, to }) => value >= from && value <= to)) continue;
-    dates.push({ value, label: formatDeliveryDate(value) });
+  for (let offset = schedule.noticeDays; offset < schedule.noticeDays + schedule.bookAheadDays; offset++) {
+    const value = new Date(today + offset * MS_PER_DAY).toISOString().slice(0, 10);
+    if (isDeliveryDay(value, schedule)) dates.push({ value, label: formatDeliveryDate(value) });
   }
 
   return dates;
 }
 
-export function isDeliveryDateAvailable(value, now = new Date()) {
-  return getDeliveryDates(now).some(date => date.value === value);
+export function isDeliveryDateAvailable(value, now = new Date(), schedule = DEFAULT_SCHEDULE) {
+  return getDeliveryDates(now, schedule).some(date => date.value === value);
 }
 
 // e.g. "Thursday, October 15, between 2 pm and 4 pm"
@@ -62,11 +102,11 @@ export function formatDeliverySlot(value) {
   return `${formatDeliveryDate(value)}, ${DELIVERY.windowLabel}`;
 }
 
-// e.g. "Wednesdays, Thursdays, Fridays"
-export function describeDeliveryDays() {
+// e.g. "Wednesdays, Thursdays, Fridays" (the usual days)
+export function describeDeliveryDays(schedule = DEFAULT_SCHEDULE) {
   const sunday = Date.UTC(2024, 0, 7);
   return [1, 2, 3, 4, 5, 6, 0]
-    .filter(day => !DELIVERY.unavailableDays.includes(day))
+    .filter(day => schedule.usualDays.includes(day))
     .map(day => `${new Date(sunday + day * MS_PER_DAY).toLocaleDateString(DELIVERY.locale, { timeZone: "UTC", weekday: "long" })}s`)
     .join(", ");
 }

@@ -25,6 +25,7 @@ loaf_count says otherwise.
 */
 
 import { DELIVERY } from "../../macros.js";
+import { deliveryLookaheadDays } from "../../delivery-rules.js";
 import { listInvoicesSince } from "./stripe-cache.js";
 
 // Stripe only allows a Checkout Session to expire 30 minutes to 24 hours after
@@ -148,8 +149,8 @@ export function remainingLoaves(booked) {
 }
 
 // How far back a session for a still-bookable date can have been created.
-export function lookbackSeconds() {
-  return (DELIVERY.firstAvailableOffsetDays + DELIVERY.bookingWindowDays + 1) * 24 * 60 * 60;
+export function lookbackSeconds(schedule) {
+  return (deliveryLookaheadDays(schedule) + 1) * 24 * 60 * 60;
 }
 
 // Says the day can't take the order without revealing how many loaves are left.

@@ -87,13 +87,20 @@ get through, so a day can occasionally go a loaf or two over.
 Your private orders page runs as its own small worker, `kirana-orders`,
 separate from the public checkout worker. Its address is
 **https://kirana-orders.vanya-weng.workers.dev**. Nothing on the
-website links to it. Bookmark it on your phone. It has two views:
+website links to it. Bookmark it on your phone. It has four tabs:
 
+- **Calendar** (opens first): the month, with each day marked Delivery,
+  Extra (an extra delivery day), Pickup or Day off, and its orders. Tap a day
+  to see everything for it: a **Delivering / Day off** switch, its pickups
+  (add, edit, cancel, copy customers' emails, show customers), what to bake,
+  and its orders. **Change** at the top sets the usual delivery days, the
+  days' notice and how far ahead customers can book. Changes show on the
+  order page straight away; orders already booked are never moved. Turning
+  delivery off for a day doesn't touch a pickup on that day.
 - **Orders**: every paid delivery order not yet delivered, grouped by
   delivery date, with the customer's address (tap for directions), phone
   (tap to call), email and delivery notes. Orders whose date has passed but
   that were never marked delivered stay at the top, marked "Past date".
-- **Prep**: how many of each loaf to bake for each delivery date.
 - **Past**: orders already delivered or picked up, newest first, with
   totals (orders, loaves, money paid), for orders from the last 30 days.
   Search by name, email, phone or loaf.
@@ -188,22 +195,20 @@ a name and phone, then shows the next drops as cards:
 Below the drops, customers can join the **notify list** to hear about the
 next drop. A link to `order.html?pickup` opens the order page on pickup.
 
-**You** manage drops on the orders page, in the **Drops** tab:
+**You** manage drops (pickups) on the admin page's **Calendar** tab:
 
-- **New drop** (defaults: Verve Coffee Roasters, 2–3 pm, 20 loaves, ordering
-  closes at 8 pm the Wednesday before pickup; change them in `PICKUP.defaults` in
-  `macros.js`). All times are Pacific.
-- Each drop shows whether it's open, how many loaves are booked, and buttons
-  to **Edit** or **Cancel** it.
-- **Email notify list** opens one email to everyone on the list (as BCC)
-  announcing the drop, with a link to order.
-- **Remind customers** opens one email (BCC) to everyone who ordered from
-  that drop.
-- **Show list** shows the notify list, with **Remove** and **Copy all
-  emails**.
+- Tap a day, then **+ Add a pickup on this day**. The form starts from your
+  latest pickup's place, times and loaves (or `PICKUP.defaults` in
+  `macros.js` for the very first one); ordering closes at 8 pm the Wednesday
+  before pickup. All times are Pacific.
+- Each pickup shows whether it's open, how many loaves are booked, and
+  buttons to **Copy emails**, **Edit** or **Cancel** it, plus **Show
+  customers** (name and email of everyone who ordered).
+- **Show list** under the calendar shows the notify list, with **Remove** and
+  **Copy all emails**. Nothing is ever emailed to the list by the site.
 
-Pickup orders appear on the **Orders** tab marked *Pickup* (with **Mark picked
-up** and an **Email** "your order is ready" draft) and count in **Prep**.
+Pickup orders appear on their day in the Calendar and on the **Orders** tab
+marked *Pickup* (with **Mark picked up**).
 
 #### One-time setup
 
@@ -375,7 +380,8 @@ All in `macros.js`:
 | What | Where |
 | --- | --- |
 | Menu items, prices (in cents), descriptions, ingredients, photos, max per order | `PRODUCTS` (and `BASE_INGREDIENTS` for what every loaf shares) |
-| Delivery days, closed dates (holidays), delivery window, how many days ahead customers must order, how far ahead they can book, loaves per day | `DELIVERY` |
+| Delivery window, loaves per day | `DELIVERY` |
+| Delivery days, days off, extra days, notice, how far ahead customers can book | The admin page's **Calendar** tab (the values in `DELIVERY` are only where it started) |
 | Tip percentages offered, maximum tip | `TIP` |
 | Kitchen address, delivery radius, fee per distance zone, free-delivery threshold | `DELIVERY_SERVICE` |
 | The worker's address | `WORKER_URL` |

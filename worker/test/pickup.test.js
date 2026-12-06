@@ -612,3 +612,68 @@ test("the orders page lists gift cards and can issue one", async () => {
   await callOrders("POST", `/admin/api/gift-cards/${issued.body.card.id}/cancel`, { cancelled: false });
   assert.equal((await callCheckout("POST", "/api/gift-cards/check", { code: issued.body.card.code })).body.balanceCents, 2500);
 });
+
+/* ---------- Delivery schedule (admin Calendar tab) ---------- */
+
+const capacityDates = async () => (await callCheckout("GET", "/api/capacity")).body.dates.map(({ value }) => value);
+const deliveryOrder = date => ({ items: [{ productId: "house_white", quantity: 1 }], deliveryDate: date, customer: { name: "Sam", phone: "650-555-0123" }, address: { line1: "1 Test St", city: "Palo Alto", postalCode: "94301" }, tipCents: 0 });
+
+test("the schedule starts from macros.js and matches the old delivery dates", async () => {
+  const { body } = await callOrders("GET", "/admin/api/schedule");
+  assert.deepEqual(body.schedule.usualDays, [3, 4, 5]);
+  assert.equal(body.schedule.noticeDays, 3);
+  assert.equal(body.schedule.bookAheadDays, 15);
+  assert.ok(body.schedule.offDates.includes("2026-12-11"));
+  assert.ok(body.schedule.offDates.includes("2026-10-25"), "ranges become single dates");
+  assert.deepEqual(await capacityDates(), getDeliveryDates().map(({ value }) => value));
+  const capacity = (await callCheckout("GET", "/api/capacity")).body;
+  assert.equal(capacity.deliveryDays, "Wednesdays, Thursdays, Fridays");
+  assert.ok(capacity.dates.every(({ label }) => label));
+});
+
+test("a usual day turned off disappears from the order page and checkout refuses it", async () => {
+  const [first] = await capacityDates();
+  const off = await callOrders("POST", "/admin/api/schedule/day", { date: first, delivering: false });
+  assert.equal(off.status, 200);
+  assert.ok(off.body.schedule.offDates.includes(first));
+  assert.ok(!(await capacityDates()).includes(first));
+  assert.match((await callCheckout("POST", "/api/create-checkout-session", deliveryOrder(first))).body.error, /no longer available/);
+
+  // Back on: the date is simply cleared.
+  const on = await callOrders("POST", "/admin/api/schedule/day", { date: first, delivering: true });
+  assert.ok(!on.body.schedule.offDates.includes(first));
+  assert.ok((await capacityDates()).includes(first));
+});
+
+test("an unusual day turned on becomes an extra delivery day", async () => {
+  const dates = getDeliveryDates().map(({ value }) => value);
+  let sunday = addDays(today, 4);
+  while (new Date(`${sunday}T00:00:00Z`).getUTCDay() !== 0) sunday = addDays(sunday, 1);
+  assert.ok(!dates.includes(sunday));
+  const result = await callOrders("POST", "/admin/api/schedule/day", { date: sunday, delivering: true });
+  assert.deepEqual(result.body.schedule.extraDates, [sunday]);
+  assert.ok((await capacityDates()).includes(sunday));
+  await callOrders("POST", "/admin/api/schedule/day", { date: sunday, delivering: false });
+  assert.ok(!(await capacityDates()).includes(sunday));
+});
+
+test("changing the usual pattern changes the order page", async () => {
+  const saved = await callOrders("POST", "/admin/api/schedule", { usualDays: [6], noticeDays: 1, bookAheadDays: 7 });
+  assert.equal(saved.status, 200);
+  const dates = await capacityDates();
+  assert.equal(dates.length, 1);
+  assert.equal(new Date(`${dates[0]}T00:00:00Z`).getUTCDay(), 6);
+  assert.equal((await callCheckout("GET", "/api/capacity")).body.deliveryDays, "Saturdays");
+
+  assert.match((await callOrders("POST", "/admin/api/schedule", { usualDays: [9], noticeDays: 1, bookAheadDays: 7 })).body.error, /days of the week/);
+  assert.match((await callOrders("POST", "/admin/api/schedule", { usualDays: [1], noticeDays: -1, bookAheadDays: 7 })).body.error, /notice/);
+  assert.match((await callOrders("POST", "/admin/api/schedule/day", { date: "12/11", delivering: false })).body.error, /choose a date/);
+});
+
+test("turning delivery off leaves a pickup on the same day alone", async () => {
+  const [first] = await capacityDates();
+  const drop = await makeDrop({ pickupDate: first });
+  await callOrders("POST", "/admin/api/schedule/day", { date: first, delivering: false });
+  const listed = (await callCheckout("GET", "/api/drops")).body.drops.map(({ id }) => id);
+  assert.ok(listed.includes(drop.id));
+});

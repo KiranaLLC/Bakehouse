@@ -13,7 +13,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Orders · Kirana Bakehouse</title>
+<title>Admin · Kirana Bakehouse</title>
 <style>
   :root {
     --cream: #f0e7c8;
@@ -156,6 +156,85 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .subscribers li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
   .subscribers li:last-child { border-bottom: 0; }
 
+
+  /* Calendar tab: the month on the left, the chosen day on the right. */
+  .cal-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .schedule-strip { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; font-size: .95rem; }
+  .schedule-strip .facts { flex: 1; display: flex; flex-wrap: wrap; gap: 2px 10px; }
+  #day-panel { scroll-margin-top: 72px; }
+  .schedule-strip strong { color: var(--deep-brown); }
+  .schedule-strip .sep { color: var(--line); }
+  .pill { padding: 8px 14px; font: inherit; font-size: .9rem; font-weight: 600; border-radius: 999px; border: 1.5px solid var(--deep-brown); background: white; color: var(--deep-brown); cursor: pointer; text-decoration: none; }
+  .pill.quiet { border-color: var(--line); color: var(--muted); }
+  .pill.good { border-color: var(--good); color: var(--good); }
+  .pill.go { background: var(--terracotta); border-color: var(--terracotta); color: white; }
+  .pill:disabled { opacity: .6; cursor: default; }
+  .month-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .month-head h2 { margin: 0; font-size: 1.25rem; color: var(--deep-brown); flex: 1; }
+  .month-head button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: white; color: var(--deep-brown); font: inherit; font-size: 1.1rem; cursor: pointer; }
+  .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .month-dow { text-align: center; font-size: .75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .month-day { min-height: 88px; background: white; border: 1px solid var(--line); border-radius: 10px; padding: 6px 7px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; font: inherit; text-align: left; color: var(--ink); cursor: pointer; min-width: 0; }
+  .month-day .n { font-weight: 700; font-size: .92rem; }
+  .month-day.past { background: transparent; border-color: transparent; }
+  .month-day.past .n { color: #b9ab92; }
+  .month-day.today .n { background: var(--deep-brown); color: var(--cream); border-radius: 999px; padding: 0 7px; }
+  .month-day.off { background: repeating-linear-gradient(135deg, #f6efda, #f6efda 6px, #efe6cc 6px, #efe6cc 12px); }
+  .month-day.chosen { outline: 3px solid var(--terracotta); outline-offset: -1px; }
+  .month-blank { min-height: 1px; }
+  .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .72rem; font-weight: 700; border-radius: 6px; padding: 1px 6px; }
+  .tag.del { background: #e3f0e3; color: var(--good); }
+  .tag.pick { background: #dfe9f4; color: #2f5d8a; }
+  .tag.extra { background: #fbefd9; color: var(--warn); }
+  .tag.off { color: var(--muted); padding-left: 0; }
+  .month-day .count { font-size: .75rem; margin-top: auto; }
+  .month-day .dots { display: none; gap: 3px; margin-top: auto; }
+  .month-day .dots i { width: 7px; height: 7px; border-radius: 50%; display: block; }
+  .dots i.d { background: var(--good); } .dots i.p { background: #2f5d8a; } .dots i.o { background: var(--terracotta); }
+  .month-legend { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; margin-top: 12px; font-size: .85rem; color: var(--muted); }
+  .month-legend .sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 5px; border: 1px solid var(--line); }
+  .month-legend .notify { margin-left: auto; }
+  .day-panel h2 { margin: 0; font-size: 1.3rem; color: var(--deep-brown); }
+  .day-panel .sub { margin: 2px 0 14px; color: var(--muted); }
+  .panel-section { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+  .panel-section > h3 { margin: 0 0 10px; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .switch-row { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+  .seg { display: inline-flex; border: 1.5px solid var(--deep-brown); border-radius: 999px; overflow: hidden; }
+  .seg button { border: 0; background: white; color: var(--deep-brown); font: inherit; font-weight: 600; padding: 8px 16px; font-size: .92rem; cursor: pointer; white-space: nowrap; }
+  .seg button[aria-pressed="true"] { background: var(--good); color: white; }
+  .seg button.off[aria-pressed="true"] { background: var(--muted); }
+  .seg button:disabled { cursor: default; }
+  .hint { font-size: .88rem; color: var(--muted); margin: 8px 0 0; }
+  .bake-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .bake-chips span { background: white; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: .9rem; font-weight: 600; }
+  .bake-chips b { color: var(--terracotta); }
+  .add-pickup { width: 100%; padding: 12px; border: 1.5px dashed var(--deep-brown); background: transparent; border-radius: 10px; font: inherit; font-weight: 600; color: var(--deep-brown); cursor: pointer; }
+  .pickup-box { background: white; border: 1px solid var(--line); border-left: 4px solid #2f5d8a; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .pickup-box .when { font-weight: 700; margin: 0; }
+  .pickup-box .where { margin: 0; color: var(--muted); font-size: .92rem; }
+  .pickup-box .status { margin: 0 0 6px; }
+  .pickup-box.cancelled { border-left-color: var(--line); opacity: .75; }
+  .day-panel .card { background: white; }
+  .day-panel .drop-form { padding: 0; border: 0; background: none; margin: 0; }
+  .day-panel .drop-form h3 { margin: 0 0 2px; font-size: 1rem; color: var(--deep-brown); }
+  .day-panel .drop-form + .add-pickup, .day-panel .pickup-box + .drop-form { margin-top: 12px; }
+  .weekday-picks { display: flex; gap: 6px; flex-wrap: wrap; }
+  .weekday-picks button { width: 52px; padding: 9px 0; border-radius: 10px; border: 1.5px solid var(--line); background: white; font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; }
+  .weekday-picks button[aria-pressed="true"] { border-color: var(--good); background: #e3f0e3; color: var(--good); }
+  .settings-form label { display: block; font-weight: 600; font-size: .9rem; margin: 0 0 6px; }
+  .settings-form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+  .settings-form input { width: 100%; padding: 10px; font: inherit; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .row-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  /* Phones: the day goes under the month, and each day shows dots. */
+  @media (max-width: 760px) {
+    .cal-layout { grid-template-columns: 1fr; }
+    .month-grid { gap: 4px; }
+    .month-day { min-height: 50px; padding: 4px; align-items: center; }
+    .month-day .tag, .month-day .count { display: none; }
+    .month-day .dots { display: flex; }
+    .month-legend .notify { margin-left: 0; }
+  }
+
   /* Prep */
   .prep-list { list-style: none; margin: 0; padding: 0; }
   .prep-part { margin-top: 16px; padding-top: 12px; border-top: 2px solid var(--line); }
@@ -253,7 +332,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <body>
 
 <header>
-  <h1>Kirana Bakehouse · Orders</h1>
+  <h1>Kirana Bakehouse · Admin</h1>
   <button id="refresh" type="button" hidden>Refresh</button>
   <button id="signout" type="button" hidden>Sign out</button>
 </header>
@@ -270,17 +349,15 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 
   <div id="app" hidden>
     <div class="tabs" role="tablist">
-      <button id="tab-orders" type="button" role="tab" aria-selected="true">Orders</button>
-      <button id="tab-prep" type="button" role="tab" aria-selected="false">Prep</button>
-      <button id="tab-drops" type="button" role="tab" aria-selected="false">Drops</button>
+      <button id="tab-calendar" type="button" role="tab" aria-selected="true">Calendar</button>
+      <button id="tab-orders" type="button" role="tab" aria-selected="false">Orders</button>
       <button id="tab-past" type="button" role="tab" aria-selected="false">Past</button>
       <button id="tab-gifts" type="button" role="tab" aria-selected="false">Gift cards</button>
     </div>
     <p id="summary" class="summary"></p>
     <p id="load-error" class="error" role="alert" hidden></p>
-    <section id="orders-view"></section>
-    <section id="prep-view" hidden></section>
-    <section id="drops-view" hidden></section>
+    <section id="calendar-view"></section>
+    <section id="orders-view" hidden></section>
     <section id="past-view" hidden></section>
     <section id="gifts-view" hidden></section>
   </div>
@@ -292,7 +369,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <script>
 (function () {
 
-  var state = { orders: [], delivered: {}, tab: "orders", drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "" };
+  var state = { orders: [], delivered: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, settingsOpen: false, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "" };
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -399,7 +476,15 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       if (error.message === "signed-out") throw error;
       state.dropsError = error.message;
     });
-    return Promise.all([api("GET", "orders"), drops]).then(function (results) {
+    // The delivery schedule (usual days, days off, extra days) for the calendar.
+    var schedule = api("GET", "schedule").then(function (data) {
+      state.schedule = data.schedule;
+      state.scheduleError = "";
+    }).catch(function (error) {
+      if (error.message === "signed-out") throw error;
+      state.scheduleError = error.message;
+    });
+    return Promise.all([api("GET", "orders"), drops, schedule]).then(function (results) {
       var data = results[0];
       state.orders = data.orders;
       state.today = data.today;
@@ -429,28 +514,21 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 
   /* ---------- Tabs ---------- */
 
+  var TABS = ["calendar", "orders", "past", "gifts"];
+
   function selectTab(tab) {
     state.tab = tab;
-    $("tab-orders").setAttribute("aria-selected", String(tab === "orders"));
-    $("tab-prep").setAttribute("aria-selected", String(tab === "prep"));
-    $("tab-drops").setAttribute("aria-selected", String(tab === "drops"));
-    $("tab-past").setAttribute("aria-selected", String(tab === "past"));
-    $("past-view").hidden = tab !== "past";
-    $("tab-gifts").setAttribute("aria-selected", String(tab === "gifts"));
+    TABS.forEach(function (name) {
+      $("tab-" + name).setAttribute("aria-selected", String(tab === name));
+      $(name + "-view").hidden = tab !== name;
+    });
     var current = $("tab-" + tab);
     if (current && current.scrollIntoView) current.scrollIntoView({ block: "nearest", inline: "nearest" });
-    $("gifts-view").hidden = tab !== "gifts";
-    $("orders-view").hidden = tab !== "orders";
-    $("prep-view").hidden = tab !== "prep";
-    $("drops-view").hidden = tab !== "drops";
-    // Orders and Prep show days side by side, so they use more of a wide screen.
-    document.body.classList.toggle("wide", tab === "prep" || tab === "orders");
     render();
   }
 
+  $("tab-calendar").addEventListener("click", function () { selectTab("calendar"); });
   $("tab-orders").addEventListener("click", function () { selectTab("orders"); });
-  $("tab-prep").addEventListener("click", function () { selectTab("prep"); });
-  $("tab-drops").addEventListener("click", function () { selectTab("drops"); });
   $("tab-gifts").addEventListener("click", function () {
     selectTab("gifts");
     if (!state.gifts) loadGifts();
@@ -486,16 +564,16 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   }
 
   function render() {
-    document.body.classList.toggle("wide", state.tab === "prep" || state.tab === "orders");
+    // Calendar and Orders lay days side by side, so they use more of a wide screen.
+    document.body.classList.toggle("wide", state.tab === "calendar" || state.tab === "orders");
     var open = openOrders();
-    $("summary").textContent = open.length && state.tab !== "past" && state.tab !== "gifts"
+    $("summary").textContent = open.length && (state.tab === "calendar" || state.tab === "orders")
       ? plural(open.length, "order") + " to deliver · " + plural(loafCount(open), "loaf").replace("loafs", "loaves")
       : "";
     if (state.tab === "orders") renderOrders();
-    else if (state.tab === "prep") renderPrep(open);
     else if (state.tab === "past") renderPast();
     else if (state.tab === "gifts") renderGifts();
-    else renderDrops();
+    else renderCalendar();
   }
 
   function dayHeading(day, count) {
@@ -1158,78 +1236,400 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     );
   }
 
-  function renderPrep(open) {
-    var view = $("prep-view");
-    view.replaceChildren();
+  /* ---------- Calendar ---------- */
 
-    if (open.length === 0) {
-      view.append(el("p", { class: "empty", text: "Nothing to bake right now." }));
-      return;
+  /*
+    The month on the left: each day says whether
+    there's delivery (usual or extra), a pickup, a
+    day off, and how many orders. Tap a day to see
+    and change it on the right (below, on a phone).
+  */
+
+  var WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  function addDays(date, days) {
+    return new Date(Date.parse(date + "T00:00:00Z") + days * 864e5).toISOString().slice(0, 10);
+  }
+
+  function longDate(date) {
+    return new Date(date + "T00:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
+  }
+
+  function shortDate(date) {
+    return new Date(date + "T00:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
+  }
+
+  function loavesText(count) {
+    return plural(count, "loaf").replace("loafs", "loaves");
+  }
+
+  // What the schedule says about one date.
+  function deliveryOn(date) {
+    var s = state.schedule;
+    if (!s) return { usual: false, delivering: false, off: false, extra: false };
+    var usual = s.usualDays.indexOf(new Date(date + "T00:00:00Z").getUTCDay()) !== -1;
+    var off = s.offDates.indexOf(date) !== -1;
+    var extra = s.extraDates.indexOf(date) !== -1;
+    return { usual: usual, delivering: !off && (usual || extra), off: usual && off, extra: !usual && extra && !off };
+  }
+
+  // "Wed, Thu, Fri"
+  function usualDaysText() {
+    var days = (state.schedule ? state.schedule.usualDays : []).slice().sort(function (a, b) { return ((a + 6) % 7) - ((b + 6) % 7); });
+    return days.length ? days.map(function (day) { return WEEKDAY_NAMES[day].slice(0, 3); }).join(", ") : "no usual days";
+  }
+
+  function pickupsOn(date) {
+    return ((state.drops && state.drops.drops) || []).filter(function (drop) { return drop.pickupDate === date; });
+  }
+
+  function ordersOn(date) {
+    return state.orders.filter(function (order) { return order.deliveryDate === date; });
+  }
+
+  function today() {
+    return state.today || new Date().toISOString().slice(0, 10);
+  }
+
+  function renderCalendar() {
+    var view = $("calendar-view");
+    view.replaceChildren();
+    if (!state.chosenDate) state.chosenDate = today();
+    if (!state.monthShown) state.monthShown = state.chosenDate.slice(0, 7);
+
+    var left = el("div", {},
+      state.scheduleError ? el("p", { class: "error", text: "Couldn't load the delivery schedule: " + state.scheduleError }) : null,
+      state.dropsError ? el("p", { class: "error", text: "Couldn't load pickups: " + state.dropsError }) : null,
+      scheduleStrip(),
+      monthCard(),
+      state.subscribers ? subscribersCard() : null
+    );
+    var right = el("div", { class: "card day-panel", id: "day-panel" }, ...(state.settingsOpen ? scheduleSettings() : dayPanel(state.chosenDate)));
+    view.append(el("div", { class: "cal-layout" }, left, right));
+  }
+
+  function scheduleStrip() {
+    var s = state.schedule;
+    var change = el("button", { class: "pill quiet", type: "button", text: "Change" });
+    change.addEventListener("click", function () { state.settingsOpen = true; render(); showPanel(); });
+    return el("div", { class: "card schedule-strip" },
+      el("div", { class: "facts" },
+        el("span", {}, el("strong", { text: "Delivery: " }), usualDaysText()),
+        s ? el("span", { class: "sep", text: "|" }) : null,
+        s ? el("span", { text: plural(s.noticeDays, "day") + "’ notice" }) : null,
+        s ? el("span", { class: "sep", text: "|" }) : null,
+        s ? el("span", { text: "book up to " + plural(s.bookAheadDays, "day") + " ahead" }) : null
+      ),
+      s ? change : null
+    );
+  }
+
+  function monthCard() {
+    var month = state.monthShown;
+    var year = Number(month.slice(0, 4));
+    var monthIndex = Number(month.slice(5, 7)) - 1;
+    var startDow = new Date(Date.UTC(year, monthIndex, 1)).getUTCDay();
+    var daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+    var label = new Date(Date.UTC(year, monthIndex, 1)).toLocaleDateString("en-US", { timeZone: "UTC", month: "long", year: "numeric" });
+    var now = today();
+
+    function shift(by) {
+      state.monthShown = new Date(Date.UTC(year, monthIndex + by, 1)).toISOString().slice(0, 7);
+      render();
+    }
+    var prev = el("button", { type: "button", "aria-label": "Previous month", text: "‹" });
+    var next = el("button", { type: "button", "aria-label": "Next month", text: "›" });
+    prev.addEventListener("click", function () { shift(-1); });
+    next.addEventListener("click", function () { shift(1); });
+
+    var cells = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(function (day) { return el("div", { class: "month-dow", text: day }); });
+    for (var i = 0; i < startDow; i++) cells.push(el("div", { class: "month-blank" }));
+
+    for (var n = 1; n <= daysInMonth; n++) {
+      cells.push(dayCell(month + "-" + (n < 10 ? "0" + n : String(n)), n, now));
     }
 
-    var days = byDay(open);
-    var grid = el("div", { class: "prep-days" });
-    view.append(prepCalendar(days), grid);
+    var listButton = el("button", { class: "linkish", type: "button", text: state.subscribers ? "Hide list" : "Show list" });
+    listButton.addEventListener("click", toggleSubscribers);
+    var subscriberCount = state.drops && state.drops.subscriberCount;
 
-    // Loaves still to go out, per loaf, for some orders.
-    function countLoaves(orders) {
-      var counts = {};
-      orders.forEach(function (order) {
+    return el("div", { class: "card" },
+      el("div", { class: "month-head" }, prev, el("h2", { text: label }), next),
+      el("div", { class: "month-grid" }, ...cells),
+      el("div", { class: "month-legend" },
+        el("span", {}, el("span", { class: "sw", style: "background:#e3f0e3" }), "Delivery"),
+        el("span", {}, el("span", { class: "sw", style: "background:#dfe9f4" }), "Pickup"),
+        el("span", {}, el("span", { class: "sw", style: "background:#fbefd9" }), "Extra day"),
+        el("span", {}, el("span", { class: "sw", style: "background:repeating-linear-gradient(135deg,#f6efda,#f6efda 3px,#efe6cc 3px,#efe6cc 6px)" }), "Day off"),
+        subscriberCount != null ? el("span", { class: "notify" }, plural(subscriberCount, "person").replace("persons", "people") + " on the notify list · ", listButton) : null
+      )
+    );
+  }
+
+  function dayCell(date, n, now) {
+    var past = date < now;
+    var delivery = deliveryOn(date);
+    var pickups = pickupsOn(date).filter(function (drop) { return !drop.cancelled; });
+    var orders = ordersOn(date).filter(function (order) { return !state.delivered[order.id]; });
+    var loaves = loafCount(orders);
+    var classes = "month-day" + (past ? " past" : "") + (date === now ? " today" : "") + (!past && delivery.off ? " off" : "") + (date === state.chosenDate ? " chosen" : "");
+
+    var tags = [];
+    var dots = [];
+    if (!past) {
+      if (delivery.delivering) {
+        tags.push(el("span", { class: "tag " + (delivery.extra ? "extra" : "del"), text: delivery.extra ? "Extra" : "Delivery" }));
+        dots.push(el("i", { class: "d" }));
+      }
+      if (delivery.off) tags.push(el("span", { class: "tag off", text: "Day off" }));
+    }
+    if (pickups.length) {
+      tags.push(el("span", { class: "tag pick", text: "Pickup" }));
+      dots.push(el("i", { class: "p" }));
+    }
+    if (orders.length) dots.push(el("i", { class: "o" }));
+
+    var described = [longDate(date)];
+    if (delivery.delivering) described.push(delivery.extra ? "extra delivery day" : "delivery");
+    if (delivery.off) described.push("day off");
+    if (pickups.length) described.push("pickup");
+    if (orders.length) described.push(plural(orders.length, "order"));
+
+    var cell = el("button", { type: "button", class: classes, "aria-label": described.join(", "), "aria-pressed": String(date === state.chosenDate) },
+      el("span", { class: "n", text: String(n) }),
+      ...tags,
+      orders.length ? el("span", { class: "count", text: plural(orders.length, "order") + " · " + loavesText(loaves) }) : null,
+      el("span", { class: "dots" }, ...dots)
+    );
+    cell.addEventListener("click", function () {
+      state.chosenDate = date;
+      state.settingsOpen = false;
+      state.editing = null;
+      render();
+      showPanel();
+    });
+    return cell;
+  }
+
+  // On a phone the day is under the month: bring it into view.
+  function showPanel() {
+    var panel = $("day-panel");
+    if (panel && window.matchMedia && window.matchMedia("(max-width: 760px)").matches) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  /* ---------- The chosen day ---------- */
+
+  function dayPanel(date) {
+    var now = today();
+    var past = date < now;
+    var delivery = deliveryOn(date);
+    var pickups = pickupsOn(date);
+    var live = pickups.filter(function (drop) { return !drop.cancelled; });
+    var orders = ordersOn(date);
+    var open = orders.filter(function (order) { return !state.delivered[order.id]; });
+    var deliveryOrders = orders.filter(function (order) { return order.fulfillment !== "pickup"; });
+    var pickupOrders = orders.filter(function (order) { return order.fulfillment === "pickup"; });
+
+    var kinds = [];
+    if (delivery.delivering) kinds.push(delivery.extra ? "Extra delivery day" : "Delivery");
+    if (live.length) kinds.push(kinds.length ? "pickup" : "Pickup");
+    var sub = (kinds.length ? kinds.join(" and ") + " · " : "") + (open.length ? plural(open.length, "order") + " · " + loavesText(loafCount(open)) : "Nothing booked");
+
+    var parts = [
+      el("h2", { text: longDate(date) }),
+      el("p", { class: "sub", text: sub }),
+      past ? el("p", { class: "hint", text: "This day has passed." }) : deliverySwitch(date, delivery, deliveryOrders.filter(function (order) { return !state.delivered[order.id]; }).length)
+    ];
+
+    // Pickups on this day, and adding one.
+    var pickupSection = el("div", { class: "panel-section" }, el("h3", { text: pickups.length > 1 ? "Pickups" : "Pickup" }));
+    pickups.forEach(function (drop) { pickupSection.append(state.editing === drop.id ? dropForm(drop) : pickupBox(drop)); });
+    if (state.editing === "new") {
+      pickupSection.append(dropForm(null, date));
+    } else if (!past && state.drops && state.drops.databaseReady) {
+      var add = el("button", { class: "add-pickup", type: "button", text: live.length ? "+ Add another pickup" : "+ Add a pickup on this day" });
+      add.addEventListener("click", function () { state.editing = "new"; render(); });
+      pickupSection.append(add);
+    } else if (!pickups.length) {
+      pickupSection = null;
+    }
+
+    if (live.length) parts.push(pickupSection);
+
+    if (open.length) parts.push(bakeList(open));
+
+    if (deliveryOrders.length) {
+      parts.push(el("div", { class: "panel-section" },
+        el("h3", { text: (pickupOrders.length ? "Delivery orders · " : "Orders · ") + deliveryOrders.length }),
+        ...deliveryOrders.map(function (order) { return state.delivered[order.id] ? deliveredCard(order) : orderCard(order); })
+      ));
+    }
+    if (pickupOrders.length) {
+      parts.push(el("div", { class: "panel-section" },
+        el("h3", { text: (deliveryOrders.length ? "Pickup orders · " : "Orders · ") + pickupOrders.length }),
+        ...pickupOrders.map(function (order) { return state.delivered[order.id] ? deliveredCard(order) : orderCard(order); })
+      ));
+    }
+
+    if (!live.length && pickupSection) parts.push(pickupSection);
+    return parts;
+  }
+
+  // "Delivering" / "Day off" for one date. Orders already booked stay put.
+  function deliverySwitch(date, delivery, bookedDeliveries) {
+    var on = el("button", { type: "button", "aria-pressed": String(delivery.delivering), text: "Delivering" });
+    var off = el("button", { type: "button", class: "off", "aria-pressed": String(!delivery.delivering), text: "Day off" });
+    var hint = el("p", { class: "hint" });
+    var s = state.schedule;
+
+    if (!s) {
+      on.disabled = off.disabled = true;
+      hint.textContent = "The delivery schedule couldn't be loaded, so this day can't be changed right now.";
+    } else if (delivery.delivering) {
+      var first = addDays(today(), s.noticeDays);
+      var last = addDays(today(), s.noticeDays + s.bookAheadDays - 1);
+      hint.textContent = date < first
+        ? "Inside your " + plural(s.noticeDays, "day") + "’ notice, so customers can’t choose it any more."
+        : date > last
+          ? "Customers can choose it from " + shortDate(addDays(date, -(s.noticeDays + s.bookAheadDays - 1))) + "."
+          : "Customers can choose this day now.";
+      if (bookedDeliveries) hint.textContent += " A day off would stop new delivery orders; the " + plural(bookedDeliveries, "order") + " already booked would stay.";
+    } else {
+      hint.textContent = delivery.usual ? "A usual delivery day, turned off. Customers can’t choose it." : "Tap “Delivering” to make this an extra delivery day.";
+    }
+
+    function set(delivering) {
+      if (delivering === delivery.delivering) return;
+      on.disabled = off.disabled = true;
+      api("POST", "schedule/day", { date: date, delivering: delivering }).then(function (result) {
+        state.schedule = result.schedule;
+        render();
+      }).catch(function (error) {
+        if (error.message === "signed-out") return;
+        on.disabled = off.disabled = false;
+        hint.textContent = error.message;
+        hint.className = "error";
+      });
+    }
+    on.addEventListener("click", function () { set(true); });
+    off.addEventListener("click", function () { set(false); });
+
+    return el("div", {},
+      el("div", { class: "switch-row" },
+        el("div", { class: "seg", role: "group", "aria-label": "Delivery on this day" }, on, off),
+        el("span", { class: "muted", text: delivery.usual ? "A usual delivery day" : "Not a usual delivery day" })
+      ),
+      hint
+    );
+  }
+
+  // What to bake for the day: every loaf, then how it splits if there's both.
+  function bakeList(orders) {
+    function counts(list) {
+      var totals = {};
+      list.forEach(function (order) {
         order.items.forEach(function (item) {
           var left = item.quantity - (item.delivered || 0);
-          if (left > 0) counts[item.name] = (counts[item.name] || 0) + left;
+          if (left > 0) totals[item.name] = (totals[item.name] || 0) + left;
         });
       });
-      return counts;
+      return totals;
     }
+    var all = counts(orders);
+    var names = Object.keys(all).sort(function (a, b) { return all[b] - all[a] || a.localeCompare(b); });
+    var delivery = orders.filter(function (order) { return order.fulfillment !== "pickup"; });
+    var pickup = orders.filter(function (order) { return order.fulfillment === "pickup"; });
+    return el("div", { class: "panel-section" },
+      el("h3", { text: "Bake list · " + loavesText(loafCount(orders)) }),
+      el("div", { class: "bake-chips" }, ...names.map(function (name) { return el("span", {}, el("b", { text: String(all[name]) }), " " + name); })),
+      delivery.length && pickup.length ? el("p", { class: "hint", text: "Delivery " + loavesText(loafCount(delivery)) + " · Pickup " + loavesText(loafCount(pickup)) }) : null
+    );
+  }
 
-    function prepList(counts) {
-      var names = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); });
-      return el("ul", { class: "prep-list" }, ...names.map(function (name) {
-        return el("li", {}, el("span", { text: name }), el("span", { class: "count", text: String(counts[name]) }));
-      }));
-    }
-
-    function loavesText(count) {
-      return plural(count, "loaf").replace("loafs", "loaves");
-    }
-
-    days.forEach(function (day) {
-      var delivery = day.orders.filter(function (order) { return order.fulfillment !== "pickup"; });
-      var pickup = day.orders.filter(function (order) { return order.fulfillment === "pickup"; });
-      var both = delivery.length && pickup.length;
-
-      // A part of the day: its badge, how many orders, and its loaves.
-      function part(label, badgeClass, orders) {
-        return el("div", { class: both ? "prep-part" : "prep-part only" },
-          el("h4", {},
-            el("span", {}, el("span", { class: "badge " + badgeClass, text: label }), " ", el("span", { class: "muted", text: plural(orders.length, "order") })),
-            el("span", { text: loavesText(loafCount(orders)) })
-          ),
-          prepList(countLoaves(orders))
-        );
-      }
-
-      var card;
-      if (!both) {
-        card = el("div", { class: "card" },
-          part(delivery.length ? "Delivery" : "Pickup", delivery.length ? "delivery" : "pickup", day.orders),
-          el("div", { class: "prep-total" }, el("span", { text: "Total" }), el("span", { text: loavesText(loafCount(day.orders)) }))
-        );
-      } else {
-        // Both kinds: what to bake in all, then how it splits for packing.
-        card = el("div", { class: "card" },
-          el("p", { class: "prep-heading", text: "To bake" }),
-          prepList(countLoaves(day.orders)),
-          el("div", { class: "prep-total" }, el("span", { text: "Total" }), el("span", { text: loavesText(loafCount(day.orders)) })),
-          part("Delivery", "delivery", delivery),
-          part("Pickup", "pickup", pickup)
-        );
-      }
-
-      // One column per day: three days side by side on a wide screen.
-      grid.append(el("div", { class: "prep-day", id: "prep-day-" + day.date }, dayHeading(day, plural(day.orders.length, "order")), card));
+  function pickupBox(drop) {
+    var share = drop.loafLimit ? Math.min(100, Math.round(drop.booked / drop.loafLimit * 100)) : 0;
+    var edit = el("button", { class: "pill quiet", type: "button", text: "Edit" });
+    edit.addEventListener("click", function () { state.editing = drop.id; render(); });
+    var cancel = el("button", { class: "pill quiet", type: "button", text: drop.cancelled ? "Restore pickup" : "Cancel pickup" });
+    cancel.addEventListener("click", function () {
+      if (!drop.cancelled && drop.booked && !window.confirm("Cancel this pickup? Customers can no longer order from it. The " + loavesText(drop.booked) + " already booked stay on the orders list.")) return;
+      cancel.disabled = true;
+      api("POST", "drops/" + drop.id + "/cancel", { cancelled: !drop.cancelled }).then(reloadDrops).catch(function (error) {
+        if (error.message !== "signed-out") alertInCard(cancel, error.message);
+      });
     });
+    var copy = copyEmailsButton(drop);
+    if (copy) copy.className = "pill";
+
+    var opensLine = drop.status === "upcoming"
+      ? "Ordering opens " + drop.opensLabel + " · closes " + drop.closesLabel
+      : "Ordering " + (drop.status === "closed" ? "closed " : "closes ") + drop.closesLabel;
+
+    return el("div", { class: "pickup-box" + (drop.cancelled ? " cancelled" : "") },
+      el("span", { class: "status " + drop.status, text: STATUS_TEXT[drop.status] || drop.status }),
+      el("p", { class: "when", text: drop.when.replace(/^[^,]+, [^,]+, /, "") + " · " + drop.locationName }),
+      el("p", { class: "where", text: drop.locationAddress + " · " + opensLine }),
+      drop.cancelled ? null : el("div", { class: "meter", "aria-hidden": "true" }, el("span", { style: "width:" + share + "%" })),
+      drop.cancelled ? null : el("p", { class: "where", text: drop.booked + " of " + drop.loafLimit + " loaves booked" }),
+      el("div", { class: "row-buttons" }, copy, edit, cancel),
+      customerList(drop)
+    );
+  }
+
+  /* ---------- Usual delivery pattern ---------- */
+
+  function scheduleSettings() {
+    var s = state.schedule;
+    var chosen = s.usualDays.slice();
+    var order = [0, 1, 2, 3, 4, 5, 6];
+    var buttons = order.map(function (day) {
+      var button = el("button", { type: "button", "aria-pressed": String(chosen.indexOf(day) !== -1), text: WEEKDAY_NAMES[day].slice(0, 3), "aria-label": WEEKDAY_NAMES[day] });
+      button.addEventListener("click", function () {
+        var at = chosen.indexOf(day);
+        if (at === -1) chosen.push(day); else chosen.splice(at, 1);
+        button.setAttribute("aria-pressed", String(at === -1));
+      });
+      return button;
+    });
+    var notice = el("input", { id: "schedule-notice", type: "number", min: "0", max: "60", inputmode: "numeric", value: String(s.noticeDays) });
+    var ahead = el("input", { id: "schedule-ahead", type: "number", min: "1", max: "120", inputmode: "numeric", value: String(s.bookAheadDays) });
+    var error = el("p", { class: "error", role: "alert", hidden: "hidden" });
+    var save = el("button", { class: "pill go", type: "submit", text: "Save" });
+    var cancel = el("button", { class: "pill quiet", type: "button", text: "Cancel" });
+    cancel.addEventListener("click", function () { state.settingsOpen = false; render(); });
+
+    var form = el("form", { class: "settings-form" },
+      el("label", { text: "Days you usually deliver" }),
+      el("div", { class: "weekday-picks" }, ...buttons),
+      el("div", { class: "two" },
+        el("div", {}, el("label", { for: notice.id, text: "Days’ notice needed" }), notice),
+        el("div", {}, el("label", { for: ahead.id, text: "Book up to (days ahead)" }), ahead)
+      ),
+      error,
+      el("div", { class: "row-buttons" }, cancel, save),
+      el("p", { class: "hint", text: "Changes show on the order page straight away. Orders already booked are never moved or cancelled. Single days off and extra days stay as you set them on the calendar." })
+    );
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      save.disabled = true;
+      error.hidden = true;
+      api("POST", "schedule", { usualDays: chosen, noticeDays: Number(notice.value), bookAheadDays: Number(ahead.value) }).then(function (result) {
+        state.schedule = result.schedule;
+        state.settingsOpen = false;
+        render();
+      }).catch(function (problem) {
+        if (problem.message === "signed-out") return;
+        save.disabled = false;
+        error.hidden = false;
+        error.textContent = problem.message;
+      });
+    });
+
+    return [
+      el("h2", { text: "Delivery schedule" }),
+      el("p", { class: "sub", text: "Your usual pattern. Change single days on the calendar." }),
+      form
+    ];
   }
 
   /* ---------- Delivering ---------- */
@@ -1255,52 +1655,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   /* ---------- Drops ---------- */
 
   var STATUS_TEXT = { open: "Open", upcoming: "Not open yet", sold_out: "Sold out", closed: "Ordering closed", cancelled: "Cancelled" };
-
-  function renderDrops() {
-    var view = $("drops-view");
-    view.replaceChildren();
-
-    if (state.dropsError) {
-      view.append(el("p", { class: "error", text: "Couldn't load drops: " + state.dropsError }));
-      return;
-    }
-    var data = state.drops;
-    if (!data) return;
-
-    if (!data.databaseReady) {
-      view.append(el("div", { class: "card" },
-        el("h3", { text: "Pickup drops aren't set up yet" }),
-        el("p", { text: "Create the pickup database once (see the README section \"Pickup drops\"), then deploy both workers. After that you can schedule drops here." })
-      ));
-      return;
-    }
-
-    var newButton = el("button", { class: "primary", type: "button", text: "New drop" });
-    newButton.addEventListener("click", function () { state.editing = "new"; render(); });
-    var listButton = el("button", { class: "linkish", type: "button", text: state.subscribers ? "Hide list" : "Show list" });
-    listButton.addEventListener("click", toggleSubscribers);
-
-    view.append(el("div", { class: "drops-toolbar" },
-      newButton,
-      el("span", { class: "count", text: plural(data.subscriberCount, "person") .replace("persons", "people") + " on the notify list" }),
-      listButton
-    ));
-
-    if (state.subscribers) view.append(subscribersCard());
-    if (state.editing === "new") view.append(dropForm(null));
-
-    var upcoming = data.drops.filter(function (drop) { return drop.pickupDate >= data.today; });
-    var past = data.drops.filter(function (drop) { return drop.pickupDate < data.today; });
-
-    if (!data.drops.length && state.editing !== "new") {
-      view.append(el("p", { class: "empty", text: "No drops yet. Tap New drop to schedule your first pickup." }));
-    }
-    upcoming.forEach(function (drop) { view.append(state.editing === drop.id ? dropForm(drop) : dropCard(drop)); });
-    if (past.length) {
-      view.append(el("div", { class: "day" }, el("h2", { text: "Recent drops" })));
-      past.slice().reverse().forEach(function (drop) { view.append(state.editing === drop.id ? dropForm(drop) : dropCard(drop)); });
-    }
-  }
 
   // Everyone who ordered from this drop, comma-separated, ready to paste.
   function copyEmailsButton(drop) {
@@ -1338,39 +1692,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     );
   }
 
-  function dropCard(drop) {
-    var share = drop.loafLimit ? Math.min(100, Math.round(drop.booked / drop.loafLimit * 100)) : 0;
-
-    var edit = el("button", { class: "quiet", type: "button", text: "Edit" });
-    edit.addEventListener("click", function () { state.editing = drop.id; render(); });
-    var cancel = el("button", { class: "quiet", type: "button", text: drop.cancelled ? "Restore drop" : "Cancel drop" });
-    cancel.addEventListener("click", function () {
-      cancel.disabled = true;
-      api("POST", "drops/" + drop.id + "/cancel", { cancelled: !drop.cancelled }).then(reloadDrops).catch(function (error) {
-        if (error.message !== "signed-out") alertInCard(cancel, error.message);
-      });
-    });
-
-    var opensLine = drop.status === "upcoming"
-      ? "Ordering opens " + drop.opensLabel + " · closes " + drop.closesLabel
-      : "Ordering " + (drop.status === "closed" ? "closed " : "closes ") + drop.closesLabel;
-
-    return el("article", { class: "card drop" },
-      el("span", { class: "status " + drop.status, text: STATUS_TEXT[drop.status] || drop.status }),
-      el("h3", { text: drop.when }),
-      el("p", { class: "where", text: drop.locationName + " · " + drop.locationAddress }),
-      el("p", { class: "where", text: opensLine }),
-      drop.cancelled ? null : el("div", { class: "meter", "aria-hidden": "true" }, el("span", { style: "width:" + share + "%" })),
-      drop.cancelled ? null : el("p", { class: "where", text: drop.booked + " of " + drop.loafLimit + " loaves booked" }),
-      el("div", { class: "drop-actions" },
-        copyEmailsButton(drop),
-        edit,
-        cancel
-      ),
-      customerList(drop)
-    );
-  }
-
   function field(label, input, wide) {
     return el("div", { class: wide ? "wide" : "" }, el("label", { for: input.id, text: label }), input);
   }
@@ -1381,10 +1702,15 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     return el("input", attrs);
   }
 
-  function dropForm(drop) {
+  // A pickup's form: editing one, or a new one on presetDate. A new pickup
+  // starts from the place, times and loaves of the latest one.
+  function dropForm(drop, presetDate) {
     var data = state.drops;
     var d = data.defaults;
-    var pickupDate = drop ? drop.pickupDate : data.nextSaturday;
+    var latest = data.drops.filter(function (other) { return !other.cancelled; })
+      .sort(function (a, b) { return a.pickupDate < b.pickupDate ? 1 : -1; })[0];
+    var start = drop || (latest ? { windowStart: latest.windowStart, windowEnd: latest.windowEnd, locationName: latest.locationName, locationAddress: latest.locationAddress, notes: latest.notes, loafLimit: latest.loafLimit } : null);
+    var pickupDate = drop ? drop.pickupDate : presetDate || data.nextSaturday;
     var closesDefault = function (date) {
       var day = new Date(date + "T00:00:00Z");
       do { day.setUTCDate(day.getUTCDate() - 1); } while (day.getUTCDay() !== d.closesWeekday);
@@ -1393,14 +1719,14 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 
     var f = {
       date: input("drop-date", "date", pickupDate, { required: "required" }),
-      start: input("drop-start", "time", drop ? drop.windowStart : d.windowStart, { required: "required" }),
-      end: input("drop-end", "time", drop ? drop.windowEnd : d.windowEnd, { required: "required" }),
-      name: input("drop-name", "text", drop ? drop.locationName : d.locationName, { required: "required", maxlength: "100" }),
-      address: input("drop-address", "text", drop ? drop.locationAddress : d.locationAddress, { required: "required", maxlength: "200" }),
-      notes: input("drop-notes", "text", drop ? drop.notes : d.notes, { maxlength: "300" }),
+      start: input("drop-start", "time", start ? start.windowStart : d.windowStart, { required: "required" }),
+      end: input("drop-end", "time", start ? start.windowEnd : d.windowEnd, { required: "required" }),
+      name: input("drop-name", "text", start ? start.locationName : d.locationName, { required: "required", maxlength: "100" }),
+      address: input("drop-address", "text", start ? start.locationAddress : d.locationAddress, { required: "required", maxlength: "200" }),
+      notes: input("drop-notes", "text", start ? start.notes : d.notes, { maxlength: "300" }),
       opens: input("drop-opens", "datetime-local", drop ? drop.opensLocal : data.nowLocal, { required: "required" }),
       closes: input("drop-closes", "datetime-local", drop ? drop.closesLocal : closesDefault(pickupDate), { required: "required" }),
-      limit: input("drop-limit", "number", drop ? drop.loafLimit : d.loafLimit, { required: "required", min: "1", max: "500", inputmode: "numeric" })
+      limit: input("drop-limit", "number", start ? start.loafLimit : d.loafLimit, { required: "required", min: "1", max: "500", inputmode: "numeric" })
     };
 
     // A new drop's closing time follows its date until it's changed by hand.
@@ -1409,12 +1735,12 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     f.date.addEventListener("change", function () { if (!closesTouched && f.date.value) f.closes.value = closesDefault(f.date.value); });
 
     var error = el("p", { class: "error wide", role: "alert", hidden: "hidden" });
-    var save = el("button", { class: "primary", type: "submit", text: drop ? "Save changes" : "Create drop" });
+    var save = el("button", { class: "primary", type: "submit", text: drop ? "Save changes" : "Add pickup" });
     var cancel = el("button", { class: "linkish", type: "button", text: "Cancel" });
     cancel.addEventListener("click", function () { state.editing = null; render(); });
 
     var form = el("form", { class: "card drop-form" },
-      el("h3", { class: "wide", text: drop ? "Edit drop" : "New pickup drop" }),
+      el("h3", { class: "wide", text: drop ? "Edit pickup" : "New pickup" }),
       field("Pickup date", f.date, true),
       field("Pickup from", f.start),
       field("until", f.end),

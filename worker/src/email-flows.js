@@ -128,32 +128,37 @@ export async function dropCustomerEmails(env, stripe, drop) {
 }
 
 /*
-  For the Drops tab's "Copy emails" button: the
-  email of everyone who ordered from each drop,
-  from one look at Stripe (the bookings count just
-  before has usually fetched it already). Loaves
-  already picked up still count; orders moved
-  wholly to another day don't.
+  For the Drops tab's customer list and "Copy
+  emails" button: everyone who ordered from each
+  drop, as { name, email }, once per email, from one
+  look at Stripe (the bookings count just before has
+  usually fetched it already). Loaves already picked
+  up still count; orders moved wholly to another day
+  don't.
 */
-export async function customerEmailsByDrop(env, stripe, drops) {
-  const byDrop = new Map(drops.map(({ id }) => [String(id), new Set()]));
+export async function customersByDrop(env, stripe, drops) {
+  const byDrop = new Map(drops.map(({ id }) => [String(id), new Map()]));
   if (!drops.length) return new Map();
+  const add = (people, email, name) => {
+    if (!people || !email) return;
+    const key = email.toLowerCase();
+    const known = people.get(key);
+    if (!known) people.set(key, { name: (name || "").trim(), email: key });
+    else if (!known.name && name) known.name = name.trim();
+  };
   const earliestOpen = Math.min(...drops.map(({ opensAt }) => Date.parse(opensAt)));
   const since = Math.floor(Math.min(earliestOpen, Date.now()) / 1000) - CHECKOUT_HOLD_SECONDS;
   const moves = await listMoves(env);
   const movedOut = movedOutByOrder(moves);
   for (const session of await listSessionsSince(env, stripe, since, { fresh: false })) {
-    const emails = byDrop.get(session.metadata?.drop_id);
-    if (!emails || session.status !== "complete" || session.metadata?.fulfillment !== "pickup") continue;
+    const people = byDrop.get(session.metadata?.drop_id);
+    if (!people || session.status !== "complete" || session.metadata?.fulfillment !== "pickup") continue;
     const left = (loavesFromMetadata(session) ?? 1) - sumItems(movedOut.get(session.id) || {});
-    const email = session.customer_details?.email;
-    if (email && left > 0) emails.add(email.toLowerCase());
+    if (left > 0) add(people, session.customer_details?.email, session.metadata?.customer_name || session.customer_details?.name);
   }
-  for (const move of moves) {
-    const emails = byDrop.get(move.dropId);
-    if (emails && move.email) emails.add(move.email.toLowerCase());
-  }
-  return new Map([...byDrop].map(([id, emails]) => [id, [...emails].sort()]));
+  for (const move of moves) add(byDrop.get(move.dropId), move.email, move.name);
+  return new Map([...byDrop].map(([id, people]) => [id,
+    [...people.values()].sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email, "en", { sensitivity: "base" }))]));
 }
 
 export async function remindDrop(env, stripe, drop, { force = false } = {}) {

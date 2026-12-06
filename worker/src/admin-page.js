@@ -137,6 +137,12 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .drop-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
   .drop-actions > * { padding: 8px 14px; font: inherit; font-size: .9rem; font-weight: 600; border-radius: 999px; border: 1.5px solid var(--deep-brown); background: white; color: var(--deep-brown); text-decoration: none; cursor: pointer; }
   .drop-actions .quiet { border-color: var(--line); color: var(--muted); }
+  .drop-customers { margin-top: 12px; font-size: .95rem; }
+  .drop-customers summary { cursor: pointer; font-weight: 600; color: var(--deep-brown); width: fit-content; }
+  .drop-customers ul { list-style: none; margin: 8px 0 0; padding: 0; }
+  .drop-customers li { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .drop-customers .who { font-weight: 600; min-width: 10em; }
+  .drop-customers .email { color: var(--muted); overflow-wrap: anywhere; }
   .drop-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 12px; }
   .drop-form label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
   .drop-form input, .drop-form textarea { width: 100%; min-width: 0; padding: 9px 10px; font: inherit; border: 1px solid var(--line); border-radius: 8px; background: white; }
@@ -1298,7 +1304,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 
   // Everyone who ordered from this drop, comma-separated, ready to paste.
   function copyEmailsButton(drop) {
-    var emails = drop.customerEmails || [];
+    var emails = (drop.customers || []).map(function (person) { return person.email; });
     if (!emails.length) return null;
     var label = "Copy emails (" + emails.length + ")";
     var button = el("button", { type: "button", text: label });
@@ -1315,6 +1321,21 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       }
     });
     return button;
+  }
+
+  // Tap to see who ordered: name and email, one per line.
+  function customerList(drop) {
+    var people = drop.customers || [];
+    if (!people.length) return null;
+    return el("details", { class: "drop-customers" },
+      el("summary", { text: "Show customers (" + people.length + ")" }),
+      el("ul", {}, ...people.map(function (person) {
+        return el("li", {},
+          el("span", { class: "who", text: person.name || "(no name)" }),
+          el("span", { class: "email", text: person.email })
+        );
+      }))
+    );
   }
 
   function dropCard(drop) {
@@ -1345,7 +1366,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
         copyEmailsButton(drop),
         edit,
         cancel
-      )
+      ),
+      customerList(drop)
     );
   }
 

@@ -58,7 +58,7 @@ import {
   updateDrop
 } from "./drops.js";
 import { EmailError, canEmail, deliveredEmail, firstName, pickupReadyEmail, sendEmail } from "./email.js";
-import { announceDrop, announceKey, customerEmailsByDrop, placeLines, remindDrop, remindKey } from "./email-flows.js";
+import { announceDrop, announceKey, customersByDrop, placeLines, remindDrop, remindKey } from "./email-flows.js";
 import { dropStatus, weekdayBefore, formatMoment, formatPickupWhen, utcToLocal } from "../../pickup-rules.js";
 import { GiftCardError, createGiftCard, getGiftCard, listGiftCards, setGiftCardCancelled } from "./gift-cards.js";
 import { emailGiftCard } from "./gift-orders.js";
@@ -1169,8 +1169,8 @@ async function listAdminDrops(env, stripe) {
   const emailReady = canEmail(env);
   const log = emailReady ? await getEmailLog(env, drops.flatMap(drop => [announceKey(drop), remindKey(drop)])) : new Map();
   const quiet = await getQuietDropIds(env);
-  // Everyone who ordered from each drop, for the "Copy emails" button.
-  const customerEmails = await customerEmailsByDrop(env, stripe, drops.filter(({ cancelled }) => !cancelled));
+  // Everyone who ordered from each drop, for the customer list and "Copy emails".
+  const customers = await customersByDrop(env, stripe, drops.filter(({ cancelled }) => !cancelled));
 
   return {
     databaseReady: true,
@@ -1194,7 +1194,7 @@ async function listAdminDrops(env, stripe) {
         announce: !quiet.has(drop.id),
         announced: log.get(announceKey(drop)) || null,
         reminded: log.get(remindKey(drop)) || null,
-        customerEmails: customerEmails.get(String(drop.id)) || [],
+        customers: customers.get(String(drop.id)) || [],
         // Default closing for this drop's date, used when its date changes in the form.
         defaultCloseLocal: `${weekdayBefore(drop.pickupDate, PICKUP.defaults.closesWeekday)}T${PICKUP.defaults.closesAt}`
       };

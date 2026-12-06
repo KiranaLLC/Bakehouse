@@ -312,16 +312,19 @@ test("before schema.sql is re-run, the send buttons say what to do instead of fa
   assert.equal(emails.length, 0);
 });
 
-test("the Drops tab lists each drop's customer emails for copying, once each", async () => {
+test("the Drops tab lists each drop's customers, name and email, once each", async () => {
   const drop = await makeDrop();
   const other = await makeDrop({ pickupDate: addDays(today, 12) });
-  paidOrder({ dropId: drop.id, email: "Zoe@Example.com" });
-  paidOrder({ dropId: drop.id, email: "amy@example.com" });
-  paidOrder({ dropId: drop.id, email: "zoe@example.com" });
-  paidOrder({ dropId: other.id, email: "kai@example.com" });
+  paidOrder({ dropId: drop.id, email: "Zoe@Example.com", name: "Zoe Park" });
+  paidOrder({ dropId: drop.id, email: "amy@example.com", name: "Amy Chen" });
+  paidOrder({ dropId: drop.id, email: "zoe@example.com", name: "Zoe Park" });
+  paidOrder({ dropId: other.id, email: "kai@example.com", name: "Kai" });
   paidOrder({ delivery: true, email: "dan@example.com" });
   const listed = (await callOrders("GET", "/admin/api/drops")).body.drops;
-  assert.deepEqual(listed.find(({ id }) => id === drop.id).customerEmails, ["amy@example.com", "zoe@example.com"]);
-  assert.deepEqual(listed.find(({ id }) => id === other.id).customerEmails, ["kai@example.com"]);
+  assert.deepEqual(listed.find(({ id }) => id === drop.id).customers, [
+    { name: "Amy Chen", email: "amy@example.com" },
+    { name: "Zoe Park", email: "zoe@example.com" }
+  ]);
+  assert.deepEqual(listed.find(({ id }) => id === other.id).customers, [{ name: "Kai", email: "kai@example.com" }]);
   assert.equal(emails.length, 0);
 });

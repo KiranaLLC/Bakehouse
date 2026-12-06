@@ -86,8 +86,9 @@ get through, so a day can occasionally go a loaf or two over.
 
 Your private orders page runs as its own small worker, `kirana-orders`,
 separate from the public checkout worker. Its address is
-**https://kirana-orders.vanya-weng.workers.dev**. Nothing on the
-website links to it. Bookmark it on your phone. It has four tabs:
+`https://kirana-orders.<your-account>.workers.dev` (Cloudflare shows the full
+address under Workers & Pages → kirana-orders). Nothing on the website links
+to it. Bookmark it on your phone. It has four tabs:
 
 - **Calendar** (opens first): the month, with each day marked Delivery,
   Extra (an extra delivery day), Pickup or Day off, and its orders. Tap a day

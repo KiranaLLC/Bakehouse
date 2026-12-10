@@ -311,7 +311,7 @@ export const GIFT_CARDS = Object.freeze({
 
   California requires the fee and its purpose to be
   shown wherever prices are, so the order page
-  shows `note` next to the menu and the total.
+  shows `note` under "Review & pay", next to the total.
 */
 export const SERVICE_FEE = Object.freeze({
   percent: 3,

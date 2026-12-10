@@ -2191,13 +2191,13 @@ document.getElementById("discount-code").addEventListener("keydown", event => {
 PAYMENT PROCESSING FEE NOTICE
 
 California requires the payment processing fee and its
-purpose to be shown wherever prices are: next to
-the menu and above the payment button.
+purpose to be shown wherever prices are. It is
+shown under "Review & pay", next to the total.
 ==================================================
 */
 
 if (SERVICE_FEE.percent || SERVICE_FEE.flatCents) {
-  for (const id of ["service-fee-note", "service-fee-summary-note"]) {
+  for (const id of ["service-fee-note"]) {
     const note = document.getElementById(id);
     if (!note) continue;
     note.textContent = SERVICE_FEE.note;

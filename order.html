@@ -1652,6 +1652,12 @@
       opacity: .8;
     }
 
+    .order-summary .service-fee-note {
+      margin: -4px 0 14px;
+      color: var(--cream);
+      opacity: .8;
+    }
+
     .service-fee-summary-note {
       display: block;
       margin-bottom: 6px;
@@ -1971,8 +1977,6 @@
 
     <p class="loaf-note">Each loaf weighs between 400–450g and comes pre-sliced.</p>
 
-    <p id="service-fee-note" class="service-fee-note" hidden></p>
-
     <p id="menu-limit" class="menu-limit" role="status" hidden></p>
 
     <div
@@ -2176,6 +2180,8 @@
 
         <h3 class="section-label"><span class="step-number">4</span> Review &amp; pay</h3>
 
+        <p id="service-fee-note" class="service-fee-note" hidden></p>
+
         <div id="summary-when" class="summary-when">
           <span>
             <span id="summary-when-label" class="summary-when-label">Delivery</span>
@@ -2315,7 +2321,6 @@
       </button>
 
         <p class="stripe-note">
-        <span id="service-fee-summary-note" class="service-fee-summary-note" hidden></span>
         You'll enter your email and card details on the next page.
         Secure payment powered by Stripe.
       </p>

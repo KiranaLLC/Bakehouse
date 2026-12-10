@@ -1588,7 +1588,7 @@
     ========================== */
 
     .step-panel {
-      margin-top: 0;
+      margin-top: 50px;
     }
 
     #checkout .delivery-form {
@@ -1613,7 +1613,7 @@
     }
 
     .menu-step {
-      margin-top: 50px;
+      margin-top: 0;
     }
 
     .menu-step-header {
@@ -1724,14 +1724,14 @@
         font-size: 1.3rem;
       }
 
-      .menu-step {
+      .step-panel {
         margin-top: 36px;
       }
 
     }
 
     /* =========================
-       STEP 1, COMPACT
+       STEP 2 (WHEN), COMPACT
     ========================== */
 
     .step-panel {
@@ -1959,14 +1959,70 @@
 
 
   <!-- =========================
-       STEP 1: PICKUP OR DELIVERY, AND WHEN
+       STEP 1: THE MENU
+  ========================== -->
+
+  <section class="menu-step" id="menu-section" aria-labelledby="menu-title">
+
+    <div class="menu-step-header">
+      <h2 class="section-label step-heading" id="menu-title"><span class="step-number">1</span> Choose your loaves</h2>
+      <p id="menu-for" class="menu-for" aria-live="polite"></p>
+    </div>
+
+    <p class="loaf-note">Each loaf weighs between 400–450g and comes pre-sliced.</p>
+
+    <p id="service-fee-note" class="service-fee-note" hidden></p>
+
+    <p id="menu-limit" class="menu-limit" role="status" hidden></p>
+
+    <div
+      id="product-grid"
+      class="shop-grid"
+    ></div>
+
+    <!-- Gift cards: an item that opens a pop-up (GIFT_CARDS in macros.js). -->
+    <section id="gift-cards" class="gift-cards-section" aria-labelledby="gift-cards-title">
+      <h3 id="gift-cards-title" class="gift-cards-title">Gift Cards</h3>
+      <div class="shop-grid">
+        <article class="product-card gift-product">
+          <button type="button" class="gift-art-button" data-gift-open aria-label="Choose a gift card amount">
+            <div class="product-image gift-card-art" aria-hidden="true">
+              <img class="gift-card-logo" src="./img/kirana_cream_logo.svg" alt="Kirana" />
+              <span class="gift-card-kind">Gift Card</span>
+            </div>
+          </button>
+          <div class="product-info">
+            <h2 class="product-name" id="gift-product-name">Gift Card</h2>
+            <p class="product-description" id="gift-product-description"></p>
+            <p class="gift-product-terms" id="gift-product-terms"></p>
+            <div class="product-price" id="gift-product-price"></div>
+            <button type="button" class="gift-choose" data-gift-open>Choose amount</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Past flavours: not orderable, shown greyed out (PAST_FLAVOURS in macros.js). -->
+    <details class="past-flavours">
+      <summary class="past-flavours-title">
+        Past flavours
+        <span class="past-flavours-hint">Loaves we've baked before. Show them</span>
+      </summary>
+      <p class="past-flavours-intro">Not on the menu right now. Miss one? Email <a href="mailto:hellokiranabakehouse@gmail.com">hellokiranabakehouse@gmail.com</a> or DM us <a href="https://www.instagram.com/kiranabakehouse/" target="_blank" rel="noopener noreferrer">@kiranabakehouse</a> and we might bring it back.</p>
+      <ul id="past-flavours-list" class="past-flavours-list"></ul>
+    </details>
+
+  </section>
+
+
+  <!-- =========================
+       STEP 2: PICKUP OR DELIVERY, AND WHEN
   ========================== -->
 
   <section class="checkout-section step-panel" id="when-section" aria-labelledby="when-title">
 
     <div class="step-panel-header">
-      <h2 class="section-label step-heading"><span class="step-number">1</span> <span id="when-title">Choose a delivery day</span></h2>
-      <a href="#menu-section" class="skip-to-menu">Just browsing? See the menu &darr;</a>
+      <h2 class="section-label step-heading"><span class="step-number">2</span> <span id="when-title">Choose a delivery day</span></h2>
     </div>
 
     <!-- Shown once the order page knows pickup drops are offered. -->
@@ -2039,63 +2095,6 @@
       </details>
 
     </div>
-
-  </section>
-
-
-  <!-- =========================
-       STEP 2: THE MENU
-  ========================== -->
-
-  <section class="menu-step" id="menu-section" aria-labelledby="menu-title">
-
-    <div class="menu-step-header">
-      <h2 class="section-label step-heading" id="menu-title"><span class="step-number">2</span> Choose your loaves</h2>
-      <p id="menu-for" class="menu-for" aria-live="polite"></p>
-    </div>
-
-    <p class="loaf-note">Each loaf weighs between 400–450g and comes pre-sliced.</p>
-
-    <p id="service-fee-note" class="service-fee-note" hidden></p>
-
-    <p id="menu-limit" class="menu-limit" role="status" hidden></p>
-
-    <div
-      id="product-grid"
-      class="shop-grid"
-    ></div>
-
-    <!-- Gift cards: an item that opens a pop-up (GIFT_CARDS in macros.js). -->
-    <section id="gift-cards" class="gift-cards-section" aria-labelledby="gift-cards-title">
-      <h3 id="gift-cards-title" class="gift-cards-title">Gift Cards</h3>
-      <div class="shop-grid">
-        <article class="product-card gift-product">
-          <button type="button" class="gift-art-button" data-gift-open aria-label="Choose a gift card amount">
-            <div class="product-image gift-card-art" aria-hidden="true">
-              <img class="gift-card-logo" src="./img/kirana_cream_logo.svg" alt="Kirana" />
-              <span class="gift-card-kind">Gift Card</span>
-            </div>
-          </button>
-          <div class="product-info">
-            <h2 class="product-name" id="gift-product-name">Gift Card</h2>
-            <p class="product-description" id="gift-product-description"></p>
-            <p class="gift-product-terms" id="gift-product-terms"></p>
-            <div class="product-price" id="gift-product-price"></div>
-            <button type="button" class="gift-choose" data-gift-open>Choose amount</button>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <!-- Past flavours: not orderable, shown greyed out (PAST_FLAVOURS in macros.js). -->
-    <details class="past-flavours">
-      <summary class="past-flavours-title">
-        Past flavours
-        <span class="past-flavours-hint">Loaves we've baked before. Show them</span>
-      </summary>
-      <p class="past-flavours-intro">Not on the menu right now. Miss one? Email <a href="mailto:hellokiranabakehouse@gmail.com">hellokiranabakehouse@gmail.com</a> or DM us <a href="https://www.instagram.com/kiranabakehouse/" target="_blank" rel="noopener noreferrer">@kiranabakehouse</a> and we might bring it back.</p>
-      <ul id="past-flavours-list" class="past-flavours-list"></ul>
-    </details>
 
   </section>
 

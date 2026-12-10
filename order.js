@@ -1472,17 +1472,18 @@ function validateForm() {
       : null;
   }
 
-  // Step 1 comes first: pickup drop or delivery day.
+  // Step 1 comes first: the loaves.
+  if (getCartItems().length === 0) {
+    return { message: "Your cart is empty. Add some sourdough above to get started.", field: document.getElementById("product-grid") };
+  }
+
+  // Then step 2: pickup drop or delivery day.
   if (isPickup() && !selectedDropId) {
     return { message: "Please choose a pickup drop.", field: document.getElementById("drop-picker") };
   }
 
   if (!isPickup() && !fields.deliveryDate.value && !isLargeOrder()) {
     return { message: "Please choose a delivery day.", field: document.getElementById("date-picker") };
-  }
-
-  if (getCartItems().length === 0) {
-    return { message: "Your cart is empty. Add some sourdough above to get started.", field: document.getElementById("product-grid") };
   }
 
   const required = isPickup()
@@ -1974,7 +1975,7 @@ document.querySelectorAll('input[name="fulfillment"]').forEach(input => {
 ==================================================
 THE CHOSEN DAY
 
-Step 1 (pickup drop or delivery day) drives the
+Step 2 (pickup drop or delivery day) drives the
 line above the menu, the top of the order
 summary, and how many loaves can be added.
 ==================================================
@@ -1985,7 +1986,7 @@ function updateWhenTitle() {
     drops ? "Pickup or delivery?" : "Choose a delivery day";
 }
 
-// { kind: "Pickup" | "Delivery", text } for what's chosen in step 1, or null.
+// { kind: "Pickup" | "Delivery", text } for what's chosen in step 2, or null.
 function getChosenDay() {
 
   if (isPickup()) {
@@ -2022,7 +2023,7 @@ function updateChosenDay() {
     const link = document.createElement("a");
     link.href = "#when-section";
     link.textContent = isPickup() ? "choose a pickup drop" : drops ? "choose a pickup drop or delivery day" : "choose a delivery day";
-    menuFor.append("Browse anytime, then ", link, " before you pay.");
+    menuFor.append("Pick your loaves, then ", link, " below.");
   }
 
 }

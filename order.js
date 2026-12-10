@@ -2019,11 +2019,6 @@ function updateChosenDay() {
     const strong = document.createElement("strong");
     strong.textContent = `${kind} · ${chosen.short}`;
     menuFor.append("For ", strong);
-  } else {
-    const link = document.createElement("a");
-    link.href = "#when-section";
-    link.textContent = isPickup() ? "choose a pickup drop" : drops ? "choose a pickup drop or delivery day" : "choose a delivery day";
-    menuFor.append("Pick your loaves, then ", link, " below.");
   }
 
 }

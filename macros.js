@@ -211,17 +211,17 @@ export function productName(productId) {
 }
 
 /*
-  Loaves we've baked before, shown in "Past Flavours" on the home page
-  (newest first). To retire a loaf, move it from PRODUCTS to here (and add
-  it to RETIRED_PRODUCTS above); to bring one back, move it the other way. image is optional: without one, the card
-  shows the loaf's name on a plain tile until a photo is added to img/menu/.
+  Loaves we've baked before, shown in "Past flavours" on the order page
+  (newest first). Like PRODUCTS, this is only where the admin page's Menu
+  tab started: past flavours are now listed, edited and brought back there.
+  image is optional: without one, the card shows the loaf's name on a tile.
 */
 export const PAST_FLAVOURS = Object.freeze([
   { name: "Croissourdough", description: "Sourdough laminated with butter like a croissant, for flaky, golden layers.", image: "./img/menu/croissourdough.jpg" },
   { name: "Bird's Eye", description: "Chili cheese garlic bread, with the kick of bird's eye chili.", image: "./img/menu/birds-eye.jpg" },
-  { name: "Coconut Laddoo", description: "The classic Indian sweet, reimagined as a sourdough.", image: "./img/menu/coconut-laddoo.jpg" },
-  { name: "Margherita", description: "Margherita pizza (not the drink!), reimagined as a sourdough.", image: "./img/menu/margherita.jpg" },
-  { name: "Pumpkin Spice", description: "Autumn's favourite flavour, baked into a sourdough.", image: "./img/menu/pumpkin-spice.jpg" },
+  { name: "Coconut Laddoo", description: "The classic Indian sweet, reimagined as a sourdough.", image: "./img/menu/coconut-laddoo.jpg", ingredients: ["Dried Coconut", "Brown Sugar", "Jaggery", "Cardamom"] },
+  { name: "Margherita", description: "Margherita pizza (not the drink!), reimagined as a sourdough.", image: "./img/menu/margherita.jpg", imageCenter: 49, ingredients: ["Tomato", "Mozzarella Cheese", "Italian Seasoning", "Basil"] },
+  { name: "Pumpkin Spice", description: "Autumn's favourite flavour, baked into a sourdough.", image: "./img/menu/pumpkin-spice.jpg", ingredients: ["Pumpkin Purée", "Cinnamon", "Ginger", "Lemon Peel", "Nutmeg", "Cloves", "Cardamom"] },
   { name: "I'm Like a Bird (ILAB)", description: "A seed-packed sourdough the birds would envy.", image: "./img/menu/ilab.jpg" },
   { name: "Elote", description: "Bringing Mexican street corn flavours to sourdough bread.", image: "./img/menu/elote.jpg" },
   { name: "Strawberry & White Chocolate", description: "", image: "" },

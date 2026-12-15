@@ -216,6 +216,12 @@
       object-fit: cover;
     }
 
+    /* Hides the part of a zoomed-in photo that spills past its 6:5 box. */
+    .product-photo {
+      overflow: hidden;
+      background: #efe4c4;
+    }
+
     /* ---------- Gift cards ---------- */
 
     .gift-cards-section {
@@ -2394,15 +2400,15 @@
 <script type="importmap">
   {
     "imports": {
-      "./macros.js": "./macros.js?v=20261215a",
-      "./menu.js": "./menu.js?v=20261215a",
-      "./delivery-rules.js": "./delivery-rules.js?v=20261215a",
-      "./pickup-rules.js": "./pickup-rules.js?v=20261215a"
+      "./macros.js": "./macros.js?v=20261215b",
+      "./menu.js": "./menu.js?v=20261215b",
+      "./past-flavours.js": "./past-flavours.js?v=20261215b",
+      "./delivery-rules.js": "./delivery-rules.js?v=20261215b",
+      "./pickup-rules.js": "./pickup-rules.js?v=20261215b"
     }
   }
 </script>
-<script type="module" src="./order.js?v=20261215a"></script>
-<script type="module" src="./past-flavours.js?v=20261206a"></script>
+<script type="module" src="./order.js?v=20261215b"></script>
 
 </body>
 

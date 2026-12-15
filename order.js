@@ -6,7 +6,8 @@ DELIVERY ORDERING SYSTEM
 */
 
 import { API, BASE_INGREDIENTS, DELIVERY, DELIVERY_SERVICE, GIFT_CARDS, SERVICE_FEE, TIP } from "./macros.js";
-import { PRODUCTS, isLimited, ribbonWords, setMenu } from "./menu.js";
+import { PRODUCTS, frameImage, isLimited, ribbonWords, setMenu } from "./menu.js";
+import { renderPastFlavours } from "./past-flavours.js";
 import {
   calculateDeliveryFee,
   calculateDiscount,
@@ -90,19 +91,6 @@ RENDER PRODUCTS
 */
 
 /*
-  The card shows a 6:5 slice of each 4:5 photo, i.e. two thirds of its
-  height. Given where the loaf's middle is (imageCenter, % down the photo),
-  returns the object-position that puts it in the middle of that slice.
-*/
-const VISIBLE_SHARE_OF_PHOTO = (5 / 6) / (5 / 4);
-
-function photoCropPosition(imageCenter) {
-  const top = imageCenter / 100 - VISIBLE_SHARE_OF_PHOTO / 2;
-  const position = top / (1 - VISIBLE_SHARE_OF_PHOTO);
-  return Math.round(Math.min(Math.max(position, 0), 1) * 100);
-}
-
-/*
   The menu as changed on the admin page, from the
   worker. If it's slow or can't be reached, the
   starting menu in macros.js is shown instead (the
@@ -117,13 +105,14 @@ async function loadMenu() {
   try {
     const response = await fetch(`${API.origin}${API.menu}`, { signal: controller.signal });
     if (!response.ok) return;
-    const { items } = await response.json();
+    const { items, past } = await response.json();
     if (!Array.isArray(items) || items.length === 0) return;
     const products = {};
     items.forEach(({ id, ...product }) => {
       if (typeof id === "string" && typeof product.name === "string" && Number.isInteger(product.price)) products[id] = product;
     });
-    if (Object.keys(products).length) setMenu(products);
+    const pastFlavours = Array.isArray(past) ? past.filter(flavour => typeof flavour?.name === "string") : undefined;
+    if (Object.keys(products).length) setMenu(products, pastFlavours);
   } catch {
     // Keep the starting menu.
   } finally {
@@ -162,12 +151,14 @@ function renderProducts() {
         ${isLimited(product) ? `<span class="seasonal-label"><span class="big">${ribbonBig}</span>${ribbonSmall ? `<span class="small">${ribbonSmall}</span>` : ""}</span>` : ""}
 
         ${product.image ? `
+        <div class="product-photo">
         <img
           src="${escapeHtml(product.image)}"
           alt="${name}"
           class="product-image"
           loading="lazy"
-        />` : `
+        />
+        </div>` : `
         <div class="product-image product-tile" aria-hidden="true">${name}</div>`}
 
         <div class="product-info">
@@ -236,8 +227,8 @@ function renderProducts() {
 
       `;
 
-      card.querySelector(".product-image").style.objectPosition =
-        `50% ${photoCropPosition(product.imageCenter ?? 50)}%`;
+      const photo = card.querySelector("img.product-image");
+      if (photo) frameImage(photo, product);
 
       grid.appendChild(card);
 
@@ -2133,6 +2124,8 @@ Object.keys(PRODUCTS).forEach(productId => {
 });
 
 renderProducts();
+
+renderPastFlavours();
 
 setUpGiftDialog();
 

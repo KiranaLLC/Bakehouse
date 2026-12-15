@@ -366,6 +366,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .menu-form h3 { grid-column: 1 / -1; margin: 0; color: var(--deep-brown); }
   .menu-editor { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; align-items: start; }
   .menu-editor .drop-form { padding: 0; border: 0; background: none; margin: 0; }
+  .menu-editor .buttons { flex-wrap: wrap; }
+  .menu-editor .buttons button { flex: 0 0 auto; white-space: nowrap; }
   .menu-editor-side { position: sticky; top: 120px; }
   .menu-editor-side .label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 6px; }
   /* A copy of the order page's card, so what you see is what customers see. */
@@ -1299,7 +1301,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 
     children.push(
       el("div", { class: "menu-heading" }, el("h2", { text: "Past flavours" }), el("span", { class: "count", text: String(off.length) }), el("span", { class: "gone", text: "Not for sale" })),
-      el("p", { class: "menu-intro", text: "Off the menu, most recent first. Customers see these greyed out under “Past flavours” on the order page. Bring one back to sell it again." })
+      el("p", { class: "menu-intro", text: "Off the menu, most recent first. Customers see these greyed out under \u201cPast flavours\u201d on the order page. Edit one as much as you like; it only goes back on sale when you bring it back." })
     );
     off.forEach(function (item) {
       children.push(state.menuEditing === item.id ? menuForm(item) : pastRow(item));
@@ -1387,12 +1389,29 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     );
   }
 
+  // Puts a past flavour back on the menu, at the end.
+  function bringBack(item) {
+    return api("POST", "menu/" + item.id + "/remove", { removed: false }).then(function (result) {
+      putMenuItem(result.item);
+      state.menuEditing = null;
+      state.menuNote = result.item.name + " is back on the menu, at the end. Use the arrows to move it.";
+      return loadMenu();
+    });
+  }
+
   function pastRow(item) {
-    var back = el("button", { type: "button", class: "bring-back", text: "Bring back to the menu" });
-    back.addEventListener("click", function () {
+    var edit = el("button", { type: "button", class: "linkish", text: "Edit", onclick: function () {
       state.menuEditing = item.id;
       state.menuNote = "";
       renderMenu();
+    } });
+    var back = el("button", { type: "button", class: "bring-back", text: "Bring back to the menu" });
+    back.addEventListener("click", function () {
+      back.disabled = true;
+      bringBack(item).then(function () { window.scrollTo(0, 0); }).catch(function (error) {
+        back.disabled = false;
+        if (error.message !== "signed-out") alertInCard(back, error.message);
+      });
     });
     return el("article", { class: "card menu-item past" },
       menuThumb(item),
@@ -1404,7 +1423,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
         item.description ? el("p", { class: "desc", text: item.description }) : null,
         item.ingredients.length ? el("p", { class: "ingr", text: "Ingredients: " + item.ingredients.join(", ") }) : null
       ),
-      el("div", { class: "menu-actions" }, back)
+      el("div", { class: "menu-actions" }, edit, back)
     );
   }
 
@@ -1460,8 +1479,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 
   function menuForm(item) {
     var isNew = !item;
-    // A past flavour opens ready to go back on the menu.
-    var reviving = Boolean(item && item.removed);
+    // A past flavour is edited without going back on the menu, until you say so.
+    var isPast = Boolean(item && item.removed);
     var draft = {
       image: item ? item.image : "",
       imageUrl: item ? item.imageUrl : "",
@@ -1580,7 +1599,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     var file = el("input", { type: "file", accept: "image/*", hidden: "hidden" });
     var choose = el("button", { type: "button", class: "pill", text: draft.imageUrl ? "Change photo" : "Choose photo", onclick: function () { file.click(); } });
     var status = el("span", { class: "photo-status", role: "status" });
-    var save = el("button", { type: "button", class: "primary", text: isNew || reviving ? "Put it on the menu" : "Save changes" });
+    var save = el("button", { type: "button", class: "primary", text: isNew ? "Put it on the menu" : "Save changes" });
+    var saveBack = isPast ? el("button", { type: "button", class: "bring-back", text: "Save and bring back" }) : null;
 
     file.addEventListener("change", function () {
       var picked = file.files && file.files[0];
@@ -1621,9 +1641,10 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 
     var error = el("p", { class: "error", role: "alert", hidden: "hidden" });
 
-    save.addEventListener("click", function () {
+    function submit(andBringBack) {
       error.hidden = true;
       save.disabled = true;
+      if (saveBack) saveBack.disabled = true;
       var body = {
         name: name.value,
         description: description.value,
@@ -1639,26 +1660,29 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
         imageZoom: draft.imageZoom
       };
       api("POST", isNew ? "menu" : "menu/" + item.id, body).then(function (result) {
-        return reviving ? api("POST", "menu/" + item.id + "/remove", { removed: false }) : result;
-      }).then(function (result) {
         putMenuItem(result.item);
+        if (andBringBack) return bringBack(result.item);
         state.menuEditing = null;
-        state.menuNote = reviving
-          ? result.item.name + " is back on the menu, at the end. Use the arrows to move it."
-          : (isNew ? "Added " : "Saved ") + result.item.name + ". It's on the order page now.";
-        if (reviving) loadMenu(); else renderMenu();
+        state.menuNote = isNew ? "Added " + result.item.name + ". It's on the order page now."
+          : isPast ? "Saved " + result.item.name + ". It's still a past flavour: bring it back when you're ready."
+          : "Saved " + result.item.name + ". It's on the order page now.";
+        renderMenu();
+      }).then(function () {
         window.scrollTo(0, 0);
       }).catch(function (problem) {
         save.disabled = false;
+        if (saveBack) saveBack.disabled = false;
         if (problem.message === "signed-out") return;
         error.textContent = problem.message;
         error.hidden = false;
       });
-    });
+    }
+    save.addEventListener("click", function () { submit(false); });
+    if (saveBack) saveBack.addEventListener("click", function () { submit(true); });
 
     return el("div", { class: "card menu-form" },
-      el("h3", { text: isNew ? "Add a loaf" : reviving ? "Bring back " + item.name : "Edit " + item.name }),
-      reviving ? el("p", { class: "hint", text: "Check the price, photo and ingredients, then put it on the menu. It goes at the end." }) : null,
+      el("h3", { text: isNew ? "Add a loaf" : "Edit " + item.name + (isPast ? " (past flavour)" : "") }),
+      isPast ? el("p", { class: "hint", text: "Saving keeps it off the menu, so you can come back to it. Bring it back when you're happy: it goes at the end of the menu." }) : null,
       el("div", { class: "menu-editor" },
         el("div", { class: "menu-editor-side" },
           el("span", { class: "label", text: "Preview: how it looks on the order page" }),
@@ -1680,7 +1704,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
           el("label", { class: "check", for: limited.id }, limited, el("span", {}, "Limited time", el("small", { text: "Shows a gold ribbon on the photo." }))),
           labelField,
           error,
-          el("div", { class: "buttons" }, save, el("button", { type: "button", class: "pill", text: "Cancel", onclick: function () { state.menuEditing = null; renderMenu(); } }))
+          el("div", { class: "buttons" }, save, saveBack, el("button", { type: "button", class: "pill", text: "Cancel", onclick: function () { state.menuEditing = null; renderMenu(); } }))
         )
       )
     );

@@ -279,6 +279,7 @@ export const API = Object.freeze({
   checkDiscount: "/api/check-discount",
   capacity: "/api/capacity",
   drops: "/api/drops",
+  menu: "/api/menu",
   subscribe: "/api/subscribe",
   orderSummary: "/api/order-summary",
   checkGiftCard: "/api/gift-cards/check"

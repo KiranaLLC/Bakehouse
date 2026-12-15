@@ -26,6 +26,13 @@ sites, which Safari would block).
   GET  /admin/api/schedule                   the delivery schedule (usual days, days off, extra days)
   POST /admin/api/schedule                   { usualDays: [3, 4, 5], noticeDays, bookAheadDays }
   POST /admin/api/schedule/day               { date, delivering: true | false }
+  GET  /admin/api/menu                       every loaf, on the menu and removed
+  POST /admin/api/menu                       add a loaf
+  POST /admin/api/menu/order                 { ids: [...] }: the menu's new order
+  POST /admin/api/menu/<id>                  change a loaf
+  POST /admin/api/menu/<id>/remove           { removed: true | false }
+  POST /admin/api/menu/photos                upload a photo (the body is the image)
+  GET  /admin/api/menu/photos/<id>           an uploaded photo
   GET  /admin/api/subscribers                the "next drop" email list
   POST /admin/api/subscribers/remove         { email }
 
@@ -41,7 +48,8 @@ the list.
 ==================================================
 */
 
-import { CONTACT, PICKUP, PRODUCTS, productName } from "../../macros.js";
+import { CONTACT, PICKUP } from "../../macros.js";
+import { productName } from "../../menu.js";
 import { bakeryTodayValue, formatDeliveryDate } from "../../delivery-rules.js";
 import { NON_LOAF_LINES, invoiceLoafItems } from "./capacity.js";
 import { ADMIN_PAGE } from "./admin-page.js";
@@ -67,6 +75,7 @@ import { GiftCardError, createGiftCard, getGiftCard, listGiftCards, setGiftCardC
 import { emailGiftCard } from "./gift-orders.js";
 import { canEmail as canSendEmail } from "./email.js";
 import { ScheduleError, getSchedule, saveSchedule, setDeliveryDay } from "./schedule.js";
+import { MAX_PHOTO_BYTES, MenuError, createMenuItem, imageUrl, listMenu, menuPhotoResponse, refreshMenu, reorderMenu, saveMenuPhoto, setMenuItemRemoved, updateMenuItem } from "./menu.js";
 import { getMove, insertMove, listMoves, movedOutByOrder, setMoveDelivered, sumItems, updateMoveItems, updateMoveTarget } from "./moves.js";
 
 const COOKIE_NAME = "kirana_admin";
@@ -114,6 +123,14 @@ export async function handleAdmin(request, env, { stripe }) {
 
     if (!(await isSignedIn(request, env))) {
       return json({ error: "Please sign in." }, 401);
+    }
+
+    // Loaf names on orders follow the menu as changed on the Menu tab.
+    await refreshMenu(env);
+
+    if (path.startsWith("/admin/api/menu")) {
+      const menu = await handleMenuRoutes(request, path, env);
+      if (menu) return menu;
     }
 
     if (request.method === "GET" && path === "/admin/api/orders") {
@@ -173,7 +190,7 @@ export async function handleAdmin(request, env, { stripe }) {
 
   } catch (error) {
 
-    if (error instanceof DropError || error instanceof EmailError || error instanceof ScheduleError) {
+    if (error instanceof DropError || error instanceof EmailError || error instanceof ScheduleError || error instanceof MenuError) {
       return json({ error: error.message }, 400);
     }
 
@@ -190,9 +207,66 @@ export async function handleAdmin(request, env, { stripe }) {
 
 /*
 ==================================================
+MENU (see menu.js)
+==================================================
+*/
+
+function adminMenuItem(item) {
+  return { ...item, imageUrl: imageUrl(item.image, "/admin/api/menu/photos/", SITE) };
+}
+
+async function handleMenuRoutes(request, path, env) {
+
+  if (request.method === "GET" && path === "/admin/api/menu") {
+    if (!env.DB) return json({ ready: false, items: [] });
+    return json({ ready: true, items: (await listMenu(env)).map(adminMenuItem) });
+  }
+
+  const photo = path.match(/^\/admin\/api\/menu\/photos\/(\d+)$/);
+  if (request.method === "GET" && photo) {
+    return await menuPhotoResponse(env, photo[1], { "X-Robots-Tag": "noindex, nofollow" }) || json({ error: "Not found." }, 404);
+  }
+
+  if (request.method !== "POST") return null;
+
+  if (path === "/admin/api/menu/photos") {
+    const size = Number(request.headers.get("Content-Length") || 0);
+    if (size > MAX_PHOTO_BYTES) throw new MenuError("That photo is too big. Please choose a smaller one.");
+    const image = await saveMenuPhoto(env, request.headers.get("Content-Type"), await request.arrayBuffer());
+    return json({ ok: true, image, imageUrl: imageUrl(image, "/admin/api/menu/photos/", SITE) });
+  }
+
+  const body = await request.json().catch(() => ({}));
+
+  if (path === "/admin/api/menu") {
+    return json({ ok: true, item: adminMenuItem(await createMenuItem(env, body)) });
+  }
+
+  if (path === "/admin/api/menu/order") {
+    return json({ ok: true, items: (await reorderMenu(env, body.ids)).map(adminMenuItem) });
+  }
+
+  const remove = path.match(/^\/admin\/api\/menu\/([a-z0-9_]+)\/remove$/);
+  if (remove) {
+    return json({ ok: true, item: adminMenuItem(await setMenuItemRemoved(env, remove[1], body.removed !== false)) });
+  }
+
+  const change = path.match(/^\/admin\/api\/menu\/([a-z0-9_]+)$/);
+  if (change) {
+    return json({ ok: true, item: adminMenuItem(await updateMenuItem(env, change[1], body)) });
+  }
+
+  return null;
+}
+
+/*
+==================================================
 RESPONSES
 ==================================================
 */
+
+// The public website, for the menu's photos that live there (img/menu/).
+const SITE = "https://www.kiranabakehouse.com";
 
 const PRIVATE_HEADERS = {
   "Cache-Control": "no-store",
@@ -210,7 +284,7 @@ function page() {
     headers: {
       ...PRIVATE_HEADERS,
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+      "Content-Security-Policy": `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob: ${SITE}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`
     }
   });
 }

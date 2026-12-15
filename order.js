@@ -5,7 +5,8 @@ DELIVERY ORDERING SYSTEM
 ==================================================
 */
 
-import { API, BASE_INGREDIENTS, DELIVERY, DELIVERY_SERVICE, GIFT_CARDS, PRODUCTS, SERVICE_FEE, TIP } from "./macros.js";
+import { API, BASE_INGREDIENTS, DELIVERY, DELIVERY_SERVICE, GIFT_CARDS, SERVICE_FEE, TIP } from "./macros.js";
+import { PRODUCTS, isLimited, ribbonWords, setMenu } from "./menu.js";
 import {
   calculateDeliveryFee,
   calculateDiscount,
@@ -46,11 +47,8 @@ STATE
 ==================================================
 */
 
+// { productId: quantity }, filled once the menu has loaded (see INITIALIZE).
 const cart = {};
-
-Object.keys(PRODUCTS).forEach(productId => {
-  cart[productId] = 0;
-});
 
 /*
   The result of the last delivery-area check:
@@ -104,6 +102,40 @@ function photoCropPosition(imageCenter) {
   return Math.round(Math.min(Math.max(position, 0), 1) * 100);
 }
 
+/*
+  The menu as changed on the admin page, from the
+  worker. If it's slow or can't be reached, the
+  starting menu in macros.js is shown instead (the
+  worker still checks every price at checkout).
+*/
+const MENU_WAIT_MS = 4000;
+
+async function loadMenu() {
+  if (!API.isConfigured) return;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), MENU_WAIT_MS);
+  try {
+    const response = await fetch(`${API.origin}${API.menu}`, { signal: controller.signal });
+    if (!response.ok) return;
+    const { items } = await response.json();
+    if (!Array.isArray(items) || items.length === 0) return;
+    const products = {};
+    items.forEach(({ id, ...product }) => {
+      if (typeof id === "string" && typeof product.name === "string" && Number.isInteger(product.price)) products[id] = product;
+    });
+    if (Object.keys(products).length) setMenu(products);
+  } catch {
+    // Keep the starting menu.
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Text typed on the admin page, made safe to put in the page.
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+}
+
 function renderProducts() {
 
   const grid =
@@ -120,29 +152,32 @@ function renderProducts() {
       card.className =
         "product-card";
 
+      const name = escapeHtml(product.name);
+      const [ribbonBig, ribbonSmall] = ribbonWords(product).map(escapeHtml);
+
       card.innerHTML = `
 
         ${product.vegan ? `<span class="vegan-label">Vegan</span>` : ""}
 
-        ${product.seasonal ? `<span class="seasonal-label"><span class="big">Holiday</span><span class="small">Special</span></span>` : ""}
+        ${isLimited(product) ? `<span class="seasonal-label"><span class="big">${ribbonBig}</span>${ribbonSmall ? `<span class="small">${ribbonSmall}</span>` : ""}</span>` : ""}
 
         ${product.image ? `
         <img
-          src="${product.image}"
-          alt="${product.name}"
+          src="${escapeHtml(product.image)}"
+          alt="${name}"
           class="product-image"
           loading="lazy"
         />` : `
-        <div class="product-image product-tile" aria-hidden="true">${product.name}</div>`}
+        <div class="product-image product-tile" aria-hidden="true">${name}</div>`}
 
         <div class="product-info">
 
           <h2 class="product-name">
-            ${product.name}
+            ${name}
           </h2>
 
           <p class="product-description">
-            ${product.description}
+            ${escapeHtml(product.description)}
           </p>
 
           <button
@@ -160,7 +195,7 @@ function renderProducts() {
             id="ingredients-${id}"
             class="ingredients"
           >
-            ${[...BASE_INGREDIENTS, ...(product.ingredients || [])].join(", ")}
+            ${escapeHtml([...BASE_INGREDIENTS, ...(product.ingredients || [])].join(", "))}
           </p>
 
           <div class="product-price">
@@ -173,7 +208,7 @@ function renderProducts() {
               type="button"
               data-action="minus"
               data-product="${id}"
-              aria-label="Remove one ${product.name}"
+              aria-label="Remove one ${name}"
             >
               −
             </button>
@@ -190,7 +225,7 @@ function renderProducts() {
               type="button"
               data-action="plus"
               data-product="${id}"
-              aria-label="Add one ${product.name}"
+              aria-label="Add one ${name}"
             >
               +
             </button>
@@ -301,7 +336,7 @@ function updateCart() {
     item.innerHTML = `
 
       <span>
-        ${product.name} × ${quantity}
+        ${escapeHtml(product.name)} × ${quantity}
       </span>
 
       <span>
@@ -2090,6 +2125,12 @@ document.getElementById("notify-form").addEventListener("submit", async event =>
 INITIALIZE
 ==================================================
 */
+
+await loadMenu();
+
+Object.keys(PRODUCTS).forEach(productId => {
+  cart[productId] = 0;
+});
 
 renderProducts();
 

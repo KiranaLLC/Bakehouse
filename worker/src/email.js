@@ -14,7 +14,8 @@ domain). Replies go to the bakery's Gmail.
 ==================================================
 */
 
-import { CONTACT, PRODUCTS, productName } from "../../macros.js";
+import { CONTACT } from "../../macros.js";
+import { productName } from "../../menu.js";
 
 export const BAKERY_EMAIL = "hellokiranabakehouse@gmail.com";
 const DEFAULT_FROM = "Kirana Bakehouse <hello@kiranabakehouse.com>";

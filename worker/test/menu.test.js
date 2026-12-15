@@ -14,7 +14,7 @@ import { createFakeD1 } from "./fake-d1.js";
 
 import adminWorker from "../src/orders.js";
 import checkoutWorker from "../src/index.js";
-import { PRODUCTS as STARTING_MENU } from "../../macros.js";
+import { PAST_FLAVOURS as STARTING_PAST, PRODUCTS as STARTING_MENU } from "../../macros.js";
 import { PRODUCTS, productName } from "../../menu.js";
 import { getDeliveryDates } from "../../delivery-rules.js";
 
@@ -98,7 +98,7 @@ test("the first visit copies in the menu from macros.js, in order, keeping tags"
   const { status, body } = await admin("GET", "/admin/api/menu", { cookie });
   assert.equal(status, 200);
   assert.equal(body.ready, true);
-  assert.deepEqual(body.items.map(({ id }) => id), Object.keys(STARTING_MENU));
+  assert.deepEqual(body.items.filter(({ removed }) => !removed).map(({ id }) => id), Object.keys(STARTING_MENU));
   const eggnog = body.items.find(({ id }) => id === "eggnog");
   assert.equal(eggnog.limited, true);
   assert.equal(eggnog.limitedLabel, "Holiday Special");
@@ -239,4 +239,59 @@ test("without a database the order page gets the starting menu", async () => {
   delete env.DB;
   const menu = await (await checkout("GET", "/api/menu")).json();
   assert.ok(menu.items.length > 0);
+});
+
+test("past flavours are copied in after the menu, newest first, keeping old ids", async () => {
+  const cookie = await signIn();
+  const { body } = await admin("GET", "/admin/api/menu", { cookie });
+  const past = body.items.filter(({ removed }) => removed);
+  assert.deepEqual(past.map(({ name }) => name), STARTING_PAST.map(({ name }) => name));
+  assert.equal(past[0].id, "croissourdough");
+  assert.equal(past[1].id, "birds_eye");
+  const margherita = past.find(({ name }) => name === "Margherita");
+  assert.deepEqual(margherita.ingredients, ["Tomato", "Mozzarella Cheese", "Italian Seasoning", "Basil"]);
+  assert.equal(margherita.price, 1600);
+
+  const menu = await (await checkout("GET", "/api/menu")).json();
+  assert.deepEqual(menu.past.map(({ name }) => name), STARTING_PAST.map(({ name }) => name));
+  assert.ok(!("price" in menu.past[0]), "past flavours don't show prices");
+});
+
+test("taking a loaf off puts it first in past flavours; bringing one back puts it on the menu", async () => {
+  const cookie = await signIn();
+  await admin("POST", "/admin/api/menu/pesto/remove", { cookie, body: { removed: true } });
+  let menu = await (await checkout("GET", "/api/menu")).json();
+  assert.equal(menu.past[0].id, "pesto");
+  assert.ok(!menu.items.some(({ id }) => id === "pesto"));
+
+  // Bring back Margherita with a new price.
+  const { body } = await admin("GET", "/admin/api/menu", { cookie });
+  const margherita = body.items.find(({ name }) => name === "Margherita");
+  await admin("POST", `/admin/api/menu/${margherita.id}`, { cookie, body: { ...margherita, price: 1750 } });
+  const back = await admin("POST", `/admin/api/menu/${margherita.id}/remove`, { cookie, body: { removed: false } });
+  assert.equal(back.status, 200);
+  menu = await (await checkout("GET", "/api/menu")).json();
+  assert.equal(menu.items.at(-1).name, "Margherita");
+  assert.equal(menu.items.at(-1).price, 1750);
+  assert.ok(!menu.past.some(({ name }) => name === "Margherita"));
+  assert.equal(productName("pesto"), "Pesto");
+});
+
+test("each loaf keeps its photo framing: position and zoom", async () => {
+  const cookie = await signIn();
+  const { body } = await admin("GET", "/admin/api/menu", { cookie });
+  // Older loaves' framing is worked out from imageCenter (52% down → 56% position).
+  const bacon = body.items.find(({ id }) => id === "bacon_cheddar");
+  assert.deepEqual([bacon.imageX, bacon.imageY, bacon.imageZoom], [50, 56, 100]);
+
+  const saved = await admin("POST", "/admin/api/menu", { cookie, body: { ...cinnamon, imageX: 30, imageY: 80, imageZoom: 140 } });
+  assert.deepEqual([saved.body.item.imageX, saved.body.item.imageY, saved.body.item.imageZoom], [30, 80, 140]);
+  const menu = await (await checkout("GET", "/api/menu")).json();
+  const last = menu.items.at(-1);
+  assert.deepEqual([last.imageX, last.imageY, last.imageZoom], [30, 80, 140]);
+
+  for (const bad of [{ imageZoom: 90 }, { imageZoom: 500 }, { imageX: -5 }, { imageY: 140 }]) {
+    const { status } = await admin("POST", "/admin/api/menu", { cookie, body: { ...cinnamon, ...bad } });
+    assert.equal(status, 400, JSON.stringify(bad));
+  }
 });

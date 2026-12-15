@@ -6,14 +6,17 @@ The loaves on the order page, changed from the
 admin page's Menu tab:
 
   menu_items   one row per loaf, in menu order;
-               removed = 1 takes it off the menu
-               (kept so old orders keep its name,
-               and so it can be put back)
+               removed = 1 makes it a past flavour:
+               off the menu, shown under "Past
+               flavours" (newest first, by
+               removed_at), and easy to bring back.
+               Old orders keep its name.
   menu_photos  photos uploaded on the Menu tab
                (base64), served by the checkout
                worker at /api/menu/photo/<id>
   menu_state   one row once the menu has been
-               copied in from PRODUCTS (macros.js)
+               copied in from PRODUCTS and
+               PAST_FLAVOURS (macros.js)
 
 The tables make themselves the first time they're
 needed, starting from PRODUCTS, so nothing has to
@@ -26,8 +29,8 @@ uploaded photo.
 ==================================================
 */
 
-import { PRODUCTS as STARTING_MENU } from "../../macros.js";
-import { PRODUCTS, setMenu } from "../../menu.js";
+import { PAST_FLAVOURS as STARTING_PAST, PRODUCTS as STARTING_MENU, RETIRED_PRODUCTS } from "../../macros.js";
+import { PAST_FLAVOURS, PRODUCTS, setMenu } from "../../menu.js";
 
 export class MenuError extends Error {}
 
@@ -59,8 +62,23 @@ async function ensureTables(env) {
     image_center INTEGER NOT NULL DEFAULT 50,
     sort_order INTEGER NOT NULL,
     removed INTEGER NOT NULL DEFAULT 0,
+    removed_at TEXT NOT NULL DEFAULT '',
+    image_x INTEGER NOT NULL DEFAULT 50,
+    image_y INTEGER,
+    image_zoom INTEGER NOT NULL DEFAULT 100,
     updated_at TEXT NOT NULL
   )`).run();
+  // Added after the first version of this table. image_y empty = worked out from image_center.
+  const columns = (await env.DB.prepare("PRAGMA table_info(menu_items)").all()).results.map(({ name }) => name);
+  const added = {
+    removed_at: "TEXT NOT NULL DEFAULT ''",
+    image_x: "INTEGER NOT NULL DEFAULT 50",
+    image_y: "INTEGER",
+    image_zoom: "INTEGER NOT NULL DEFAULT 100"
+  };
+  for (const [column, type] of Object.entries(added)) {
+    if (!columns.includes(column)) await env.DB.prepare(`ALTER TABLE menu_items ADD COLUMN ${column} ${type}`).run();
+  }
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS menu_photos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     content_type TEXT NOT NULL,
@@ -97,8 +115,48 @@ async function ensureTables(env) {
         now
       ).run();
     }
+    await seedPastFlavours(env, now);
   }
   ready.add(env.DB);
+}
+
+/*
+  The past flavours from macros.js, as loaves off the
+  menu, newest first. A retired loaf keeps its old id
+  (RETIRED_PRODUCTS), so its old orders still match.
+*/
+async function seedPastFlavours(env, now) {
+  const taken = new Set((await env.DB.prepare("SELECT id FROM menu_items").all()).results.map(({ id }) => id));
+  const retiredIds = Object.fromEntries(Object.entries(RETIRED_PRODUCTS).map(([id, name]) => [name.toLowerCase(), id]));
+  let order = 0;
+  for (const [index, flavour] of STARTING_PAST.entries()) {
+    const known = retiredIds[flavour.name.toLowerCase()];
+    const id = known && !taken.has(known) ? known : newId(flavour.name, taken);
+    if (taken.has(id)) continue;
+    taken.add(id);
+    order += 10;
+    // One second apart, newest first, so they keep their order.
+    const removedAt = new Date(Date.parse(now) - index * 1000).toISOString();
+    await env.DB.prepare(`INSERT OR IGNORE INTO menu_items
+      (id, name, description, ingredients, price_cents, max_quantity, vegan, limited, limited_label, image, image_center, sort_order, removed, removed_at, updated_at)
+      VALUES (?1, ?2, ?3, ?4, 1600, 6, 0, 0, '', ?5, ?6, ?7, 1, ?8, ?9)`).bind(
+      id,
+      flavour.name,
+      flavour.description || "",
+      JSON.stringify(flavour.ingredients || []),
+      /^\.\/img\/menu\/[\w.-]+\.(jpe?g|png|webp)$/i.test(flavour.image || "") ? flavour.image : "",
+      flavour.imageCenter ?? 50,
+      1000 + order,
+      removedAt,
+      now
+    ).run();
+  }
+}
+
+// The old setting (how far down the photo the loaf's middle is) as an up/down position.
+function centerToY(center) {
+  const position = (center / 100 - 1 / 3) * 3;
+  return Math.round(Math.min(Math.max(position, 0), 1) * 100);
 }
 
 function fromRow(row) {
@@ -116,21 +174,31 @@ function fromRow(row) {
     limitedLabel: row.limited_label || "",
     image: row.image || "",
     imageCenter: Number(row.image_center),
-    removed: Boolean(row.removed)
+    // Where the photo sits in the card (object-position, %) and how far it's zoomed in (%).
+    imageX: Number(row.image_x ?? 50),
+    imageY: row.image_y === null || row.image_y === undefined ? centerToY(Number(row.image_center)) : Number(row.image_y),
+    imageZoom: Number(row.image_zoom ?? 100),
+    removed: Boolean(row.removed),
+    removedAt: row.removed_at || ""
   };
 }
 
-// Every loaf, menu order first, then removed ones.
+// Every loaf: the menu in order, then past flavours, newest first.
 export async function listMenu(env) {
   if (!env.DB) throw new MenuError("The menu needs the pickup database. See README, \"Pickup drops\".");
   await ensureTables(env);
-  const { results } = await env.DB.prepare("SELECT * FROM menu_items ORDER BY removed, sort_order, name").all();
+  const { results } = await env.DB.prepare(`SELECT * FROM menu_items
+    ORDER BY removed, CASE WHEN removed = 1 THEN removed_at END DESC, sort_order, name`).all();
   return results.map(fromRow);
 }
 
 function toProduct(item) {
-  const { id, removed, ...product } = item;
+  const { id, removed, removedAt, ...product } = item;
   return product;
+}
+
+function toPast(item) {
+  return { id: item.id, name: item.name, description: item.description, image: item.image, imageX: item.imageX, imageY: item.imageY, imageZoom: item.imageZoom };
 }
 
 /*
@@ -144,12 +212,12 @@ export async function refreshMenu(env, { fresh = false } = {}) {
   try {
     const items = await listMenu(env);
     const products = {};
-    const removedNames = {};
+    const past = [];
     for (const item of items) {
-      if (item.removed) removedNames[item.id] = item.name;
+      if (item.removed) past.push(toPast(item));
       else products[item.id] = toProduct(item);
     }
-    setMenu(products, removedNames);
+    setMenu(products, past);
     loadedAt = Date.now();
     loadedFrom = env.DB;
   } catch (error) {
@@ -160,8 +228,10 @@ export async function refreshMenu(env, { fresh = false } = {}) {
 // The menu for the order page, with uploaded photos' full addresses.
 export async function publicMenu(env, origin) {
   await refreshMenu(env, { fresh: true });
+  const photoBase = `${origin}/api/menu/photo/`;
   return {
-    items: Object.entries(PRODUCTS).map(([id, product]) => ({ id, ...product, image: imageUrl(product.image, `${origin}/api/menu/photo/`) }))
+    items: Object.entries(PRODUCTS).map(([id, product]) => ({ id, ...product, image: imageUrl(product.image, photoBase) })),
+    past: PAST_FLAVOURS.map(flavour => ({ ...flavour, image: imageUrl(flavour.image, photoBase) }))
   };
 }
 
@@ -201,6 +271,12 @@ function cleanItem(input = {}) {
 
   const imageCenter = input.imageCenter === undefined || input.imageCenter === "" ? 50 : Number(input.imageCenter);
   if (!Number.isFinite(imageCenter) || imageCenter < 0 || imageCenter > 100) throw new MenuError("Please set the photo position from 0 to 100.");
+  const number = (value, fallback) => (value === undefined || value === null || value === "" ? fallback : Number(value));
+  const imageX = number(input.imageX, 50);
+  const imageY = number(input.imageY, centerToY(imageCenter));
+  const imageZoom = number(input.imageZoom, 100);
+  if (![imageX, imageY].every(value => Number.isFinite(value) && value >= 0 && value <= 100)) throw new MenuError("Please move the photo back inside the card.");
+  if (!Number.isFinite(imageZoom) || imageZoom < 100 || imageZoom > 300) throw new MenuError("Please set the zoom from 100% to 300%.");
 
   const image = String(input.image ?? "").trim();
   if (image && !/^photo:\d+$/.test(image) && !/^\.\/img\/menu\/[\w.-]+\.(jpe?g|png|webp)$/i.test(image)) {
@@ -210,7 +286,8 @@ function cleanItem(input = {}) {
   const limited = Boolean(input.limited);
   const limitedLabel = limited ? text(input.limitedLabel, LIMITS.label, "the ribbon text") : "";
 
-  return { name, description, ingredients, price, maxQuantity, vegan: Boolean(input.vegan), limited, limitedLabel, image, imageCenter: Math.round(imageCenter) };
+  return { name, description, ingredients, price, maxQuantity, vegan: Boolean(input.vegan), limited, limitedLabel, image, imageCenter: Math.round(imageCenter),
+    imageX: Math.round(imageX), imageY: Math.round(imageY), imageZoom: Math.round(imageZoom) };
 }
 
 function newId(name, taken) {
@@ -236,11 +313,11 @@ export async function createMenuItem(env, input) {
   // New loaves go to the end of the menu.
   const last = await env.DB.prepare("SELECT MAX(sort_order) AS last FROM menu_items").first();
   await env.DB.prepare(`INSERT INTO menu_items
-    (id, name, description, ingredients, price_cents, max_quantity, vegan, limited, limited_label, image, image_center, sort_order, removed, updated_at)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 0, ?13)`).bind(
+    (id, name, description, ingredients, price_cents, max_quantity, vegan, limited, limited_label, image, image_center, sort_order, removed, updated_at, image_x, image_y, image_zoom)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 0, ?13, ?14, ?15, ?16)`).bind(
     id, item.name, item.description, JSON.stringify(item.ingredients), item.price, item.maxQuantity,
     item.vegan ? 1 : 0, item.limited ? 1 : 0, item.limitedLabel, item.image, item.imageCenter,
-    (Number(last?.last) || 0) + 10, new Date().toISOString()
+    (Number(last?.last) || 0) + 10, new Date().toISOString(), item.imageX, item.imageY, item.imageZoom
   ).run();
   await refreshMenu(env, { fresh: true });
   return getItem(env, id);
@@ -252,9 +329,11 @@ export async function updateMenuItem(env, id, input) {
   await getItem(env, id);
   const item = cleanItem(input);
   await env.DB.prepare(`UPDATE menu_items SET name = ?2, description = ?3, ingredients = ?4, price_cents = ?5, max_quantity = ?6,
-    vegan = ?7, limited = ?8, limited_label = ?9, image = ?10, image_center = ?11, updated_at = ?12 WHERE id = ?1`).bind(
+    vegan = ?7, limited = ?8, limited_label = ?9, image = ?10, image_center = ?11, updated_at = ?12,
+    image_x = ?13, image_y = ?14, image_zoom = ?15 WHERE id = ?1`).bind(
     id, item.name, item.description, JSON.stringify(item.ingredients), item.price, item.maxQuantity,
-    item.vegan ? 1 : 0, item.limited ? 1 : 0, item.limitedLabel, item.image, item.imageCenter, new Date().toISOString()
+    item.vegan ? 1 : 0, item.limited ? 1 : 0, item.limitedLabel, item.image, item.imageCenter, new Date().toISOString(),
+    item.imageX, item.imageY, item.imageZoom
   ).run();
   await refreshMenu(env, { fresh: true });
   return getItem(env, id);
@@ -266,7 +345,8 @@ export async function setMenuItemRemoved(env, id, removed) {
   await ensureTables(env);
   await getItem(env, id);
   if (removed) {
-    await env.DB.prepare("UPDATE menu_items SET removed = 1, updated_at = ?2 WHERE id = ?1").bind(id, new Date().toISOString()).run();
+    const now = new Date().toISOString();
+    await env.DB.prepare("UPDATE menu_items SET removed = 1, removed_at = ?2, updated_at = ?2 WHERE id = ?1").bind(id, now).run();
   } else {
     const last = await env.DB.prepare("SELECT MAX(sort_order) AS last FROM menu_items WHERE removed = 0").first();
     await env.DB.prepare("UPDATE menu_items SET removed = 0, sort_order = ?2, updated_at = ?3 WHERE id = ?1")

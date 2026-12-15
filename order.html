@@ -205,15 +205,21 @@
         font-size: .5rem;
       }
     }
-    }
 
-    /* A fixed 6:5 shape (about 300px tall, as before) so each photo's
-       imageCenter in macros.js lines its loaf up the same way at any width. */
+    /* Every photo shows at the same 4:5 shape (the shape the menu photos are
+       made in), so cards line up. A photo of another shape is trimmed to fit;
+       its framing (position and zoom) is set on the admin page's Menu tab. */
     .product-image {
       display: block;
       width: 100%;
-      aspect-ratio: 6 / 5;
+      aspect-ratio: 4 / 5;
       object-fit: cover;
+    }
+
+    /* Hides the part of a zoomed-in photo that spills past its box. */
+    .product-photo {
+      overflow: hidden;
+      background: #efe4c4;
     }
 
     /* ---------- Gift cards ---------- */
@@ -2394,15 +2400,15 @@
 <script type="importmap">
   {
     "imports": {
-      "./macros.js": "./macros.js?v=20261215a",
-      "./menu.js": "./menu.js?v=20261215a",
-      "./delivery-rules.js": "./delivery-rules.js?v=20261215a",
-      "./pickup-rules.js": "./pickup-rules.js?v=20261215a"
+      "./macros.js": "./macros.js?v=20261215b",
+      "./menu.js": "./menu.js?v=20261215b",
+      "./past-flavours.js": "./past-flavours.js?v=20261215b",
+      "./delivery-rules.js": "./delivery-rules.js?v=20261215b",
+      "./pickup-rules.js": "./pickup-rules.js?v=20261215b"
     }
   }
 </script>
-<script type="module" src="./order.js?v=20261215a"></script>
-<script type="module" src="./past-flavours.js?v=20261206a"></script>
+<script type="module" src="./order.js?v=20261215b"></script>
 
 </body>
 

@@ -36,14 +36,13 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   header {
     background: var(--deep-brown);
     color: var(--cream);
-    padding: 14px 16px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
     position: sticky;
     top: 0;
     z-index: 2;
   }
+  /* The header and its tabs keep one width on every tab, so nothing jumps. */
+  header .bar, header .tabs { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+  header .bar { display: flex; align-items: center; gap: 12px; padding-top: 12px; padding-bottom: 10px; }
   header h1 { font-size: 1.05rem; margin: 0; flex: 1; font-weight: 600; }
   header button { background: none; border: 1px solid rgba(240,231,200,.5); color: var(--cream); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .85rem; cursor: pointer; }
   main { max-width: 720px; margin: 0 auto; padding: 16px; }
@@ -60,17 +59,14 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .primary:disabled { opacity: .6; cursor: default; }
   .error { color: var(--terracotta); margin: 0 0 12px; }
 
-  /* Tabs */
-  .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
-  .tabs button { flex: 1; padding: 10px; font: inherit; font-weight: 600; border-radius: 999px; border: 1px solid var(--deep-brown); background: transparent; color: var(--deep-brown); cursor: pointer; }
-  .tabs button[aria-selected="true"] { background: var(--deep-brown); color: var(--cream); }
-  .tabs button { white-space: nowrap; }
-  /* Phones: five tabs scroll sideways instead of squashing. */
-  @media (max-width: 560px) {
-    .tabs { overflow-x: auto; gap: 6px; padding-bottom: 2px; scrollbar-width: none; }
-    .tabs::-webkit-scrollbar { display: none; }
-    .tabs button { flex: 0 0 auto; padding: 9px 16px; }
-  }
+  /* Tabs: a row of links along the bottom of the header. More fit as
+     they're added; on narrow screens the row scrolls sideways. */
+  header .tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  header .tabs::-webkit-scrollbar { display: none; }
+  header .tabs button { flex: 0 0 auto; padding: 10px 14px 12px; font: inherit; font-weight: 600; font-size: .95rem; white-space: nowrap; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: rgba(240, 231, 200, .7); cursor: pointer; }
+  header .tabs button:hover { color: var(--cream); }
+  header .tabs button[aria-selected="true"] { color: var(--cream); border-bottom-color: #e9c76a; }
+  header .tabs .sep { flex: 0 0 1px; margin: 12px 8px 14px; background: rgba(240, 231, 200, .25); }
 
   .summary { color: var(--muted); margin: 0 0 16px; }
 
@@ -350,8 +346,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 
   /* Menu */
   .menu-note { margin: 0 0 12px; color: var(--good); font-weight: 600; }
-  .menu-item { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; align-items: start; }
-  .menu-thumb { width: 132px; aspect-ratio: 6 / 5; border-radius: 10px; overflow: hidden; background: var(--cream); }
+  .menu-item { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 14px; align-items: start; }
+  .menu-thumb { width: 104px; aspect-ratio: 4 / 5; border-radius: 10px; overflow: hidden; background: #efe4c4; }
   .menu-thumb img, .menu-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .menu-tile { display: flex; align-items: center; justify-content: center; text-align: center; height: 100%; padding: 8px; font-weight: 700; font-size: .85rem; color: var(--deep-brown); }
   .menu-item h3 { margin: 0 0 4px; font-size: 1.05rem; color: var(--deep-brown); }
@@ -368,31 +364,75 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .badge.ribbon { color: #8a6500; }
   .menu-form { margin-bottom: 12px; }
   .menu-form h3 { grid-column: 1 / -1; margin: 0; color: var(--deep-brown); }
-  .menu-form .photo { grid-column: 1 / -1; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; align-items: start; }
-  .menu-preview { position: relative; width: 220px; aspect-ratio: 6 / 5; border-radius: 12px; overflow: hidden; background: var(--cream); border: 1px solid var(--line); }
-  .menu-preview .vegan-tag { position: absolute; top: 8px; right: 8px; background: var(--good); color: white; font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border-radius: 999px; padding: 2px 8px; }
-  .menu-preview .ribbon-tag { position: absolute; top: 8px; left: 8px; background: #d4b04a; color: #3a2a00; font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; border-radius: 4px; padding: 2px 6px; }
-  .menu-form .photo-buttons { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 12px; }
-  .menu-form .photo-status { font-size: .88rem; color: var(--muted); }
-  .menu-form input[type="range"] { padding: 0; border: 0; background: none; accent-color: var(--terracotta); }
+  .menu-editor { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .menu-editor .drop-form { padding: 0; border: 0; background: none; margin: 0; }
+  .menu-editor-side { position: sticky; top: 120px; }
+  .menu-editor-side .label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 6px; }
+  /* A copy of the order page's card, so what you see is what customers see. */
+  .card-preview { position: relative; width: 340px; max-width: 100%; background: #f7f0d9; border: 1px solid rgba(77, 26, 0, .2); border-radius: 14px; overflow: hidden; }
+  .card-preview .photo { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: #efe4c4; cursor: grab; touch-action: none; user-select: none; }
+  .card-preview .photo.dragging { cursor: grabbing; }
+  .card-preview .photo img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
+  .card-preview .photo .empty-photo { display: flex; height: 100%; align-items: center; justify-content: center; text-align: center; padding: 20px; color: var(--muted); font-weight: 600; }
+  .card-preview .vegan { position: absolute; top: 12px; right: 12px; z-index: 1; padding: 6px 12px 5px; border-radius: 999px; background: #2f6b3a; color: #fff; font-size: .8rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; line-height: 1; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); pointer-events: none; }
+  .card-preview .ribbon { position: absolute; top: 46px; left: -58px; z-index: 1; width: 250px; padding: 7px 0 6px; transform: rotate(-45deg); background: linear-gradient(90deg, #b8892e, #f6dc8a 45%, #e9c76a 60%, #b8892e); color: #2a1a10; text-align: center; text-transform: uppercase; line-height: 1; box-shadow: 0 3px 10px rgba(0, 0, 0, .35); pointer-events: none; }
+  .card-preview .ribbon .big { display: block; font-size: 1.15rem; font-weight: 800; letter-spacing: .08em; }
+  .card-preview .ribbon .small { display: block; margin-top: 3px; font-size: .66rem; font-weight: 700; letter-spacing: .14em; }
+  .card-preview .info { padding: 22px; }
+  .card-preview .name { margin: 0 0 8px; font-size: 1.35rem; color: #4d1a00; font-weight: 700; }
+  .card-preview .desc { margin: 0 0 12px; color: #7a6a5a; font-size: .95rem; }
+  .card-preview .ingr-toggle { padding: 0; border: 0; background: none; color: #4d1a00; font: inherit; font-size: .9rem; font-style: italic; text-decoration: underline; cursor: pointer; margin-bottom: 12px; }
+  .card-preview .ingr { margin: -6px 0 12px; color: #7a6a5a; font-size: .88rem; line-height: 1.5; }
+  .card-preview .price { margin: 0 0 18px; color: #b32000; font-size: 1.15rem; font-weight: 600; }
+  .card-preview .qty { display: flex; align-items: center; gap: 12px; }
+  .card-preview .qty span { width: 38px; height: 38px; border-radius: 50%; border: 1px solid #4d1a00; display: inline-flex; align-items: center; justify-content: center; color: #4d1a00; font-size: 1.2rem; }
+  .card-preview .qty span.off { opacity: .35; }
+  .photo-tools { margin-top: 12px; }
+  .photo-tools .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  .photo-tools .zoom { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; margin: 12px 0 4px; }
+  .photo-tools .zoom button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: white; color: var(--deep-brown); font: inherit; font-weight: 700; cursor: pointer; }
+  .photo-tools input[type="range"] { width: 100%; padding: 0; border: 0; background: none; accent-color: var(--terracotta); }
+  .photo-tools .percent { font-variant-numeric: tabular-nums; font-size: .88rem; color: var(--muted); min-width: 3.2em; text-align: right; }
+  .photo-status { font-size: .88rem; color: var(--muted); }
   .menu-form .hint { margin: 4px 0 0; }
-  .menu-off summary { cursor: pointer; font-weight: 700; color: var(--deep-brown); }
-  .menu-off li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .menu-off ul { list-style: none; margin: 10px 0 0; padding: 0; }
+  .menu-heading { display: flex; align-items: baseline; gap: 10px; margin: 26px 0 6px; }
+  .menu-heading.first { margin-top: 4px; }
+  .menu-heading h2 { margin: 0; font-size: 1.2rem; color: var(--deep-brown); }
+  .menu-heading .count { font-weight: 700; color: var(--muted); }
+  .menu-heading .live, .menu-heading .gone { align-self: center; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border-radius: 999px; padding: 2px 9px; }
+  .menu-heading .live { color: white; background: var(--good); }
+  .menu-heading .gone { color: var(--muted); border: 1px solid var(--muted); padding: 1px 8px; }
+  .menu-intro { margin: 0 0 12px; color: var(--muted); font-size: .9rem; }
+  .menu-item.past { background: #f5efdd; }
+  .menu-item.past .menu-thumb { filter: grayscale(.85); opacity: .75; }
+  .menu-item.past h3 { color: var(--muted); }
+  .bring-back { font: inherit; font-weight: 700; font-size: .9rem; padding: 7px 14px; border-radius: 999px; border: 1.5px solid var(--good); background: white; color: var(--good); cursor: pointer; }
   @media (max-width: 560px) {
-    .menu-item { grid-template-columns: 96px minmax(0, 1fr); }
-    .menu-thumb { width: 96px; }
-    .menu-form .photo { grid-template-columns: 1fr; }
-    .menu-preview { width: 100%; max-width: 320px; }
+    .menu-item { grid-template-columns: 80px minmax(0, 1fr); }
+    .menu-thumb { width: 80px; }
+  }
+  @media (max-width: 760px) {
+    .menu-editor { grid-template-columns: 1fr; }
+    .menu-editor-side { position: static; }
   }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>Kirana Bakehouse · Admin</h1>
-  <button id="refresh" type="button" hidden>Refresh</button>
-  <button id="signout" type="button" hidden>Sign out</button>
+  <div class="bar">
+    <h1>Kirana Bakehouse · Admin</h1>
+    <button id="refresh" type="button" hidden>Refresh</button>
+    <button id="signout" type="button" hidden>Sign out</button>
+  </div>
+  <nav id="tabs" class="tabs" role="tablist" aria-label="Sections" hidden>
+    <button id="tab-calendar" type="button" role="tab" aria-selected="true">Calendar</button>
+    <button id="tab-orders" type="button" role="tab" aria-selected="false">Orders</button>
+    <button id="tab-past" type="button" role="tab" aria-selected="false">Past orders</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button id="tab-menu" type="button" role="tab" aria-selected="false">Menu</button>
+    <button id="tab-gifts" type="button" role="tab" aria-selected="false">Gift cards</button>
+  </nav>
 </header>
 
 <main>
@@ -406,13 +446,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   </form>
 
   <div id="app" hidden>
-    <div class="tabs" role="tablist">
-      <button id="tab-calendar" type="button" role="tab" aria-selected="true">Calendar</button>
-      <button id="tab-orders" type="button" role="tab" aria-selected="false">Orders</button>
-      <button id="tab-past" type="button" role="tab" aria-selected="false">Past</button>
-      <button id="tab-gifts" type="button" role="tab" aria-selected="false">Gift cards</button>
-      <button id="tab-menu" type="button" role="tab" aria-selected="false">Menu</button>
-    </div>
     <p id="summary" class="summary"></p>
     <p id="load-error" class="error" role="alert" hidden></p>
     <section id="calendar-view"></section>
@@ -488,6 +521,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     $("app").hidden = true;
     $("refresh").hidden = true;
     $("signout").hidden = true;
+    $("tabs").hidden = true;
     $("signin").hidden = false;
     $("signin-error").hidden = !message;
     $("signin-error").textContent = message || "";
@@ -554,11 +588,13 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       $("app").hidden = false;
       $("refresh").hidden = false;
       $("signout").hidden = false;
+      $("tabs").hidden = false;
       render();
     }).catch(function (error) {
       if (error.message === "signed-out") return;
       $("loading").hidden = true;
       $("app").hidden = false;
+      $("tabs").hidden = false;
       $("load-error").hidden = false;
       $("load-error").textContent = "Couldn't load orders: " + error.message;
     }).then(function () {
@@ -1040,13 +1076,13 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     var list = el("div", { id: "gift-list" });
 
     var waiting = cards.filter(function (card) { return card.source === "purchase" && card.recipientEmail && !card.emailedAt && !card.cancelledAt; }).length;
-    view.replaceChildren(
+    view.replaceChildren(...[
       el("p", { class: "summary", text: plural(cards.length, "gift card") + " \u00b7 " + money(outstanding) + " still to spend" }),
       waiting ? el("p", { class: "gift-waiting", text: plural(waiting, "bought gift card") + " not emailed yet. Nothing is sent automatically: press \u201cEmail it to them\u201d on each one when you're ready." }) : null,
       issueGiftForm(),
       search,
       list
-    );
+    ].filter(Boolean));
     search.addEventListener("input", function () {
       state.giftQuery = search.value;
       fillGifts(list);
@@ -1207,12 +1243,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 
   /* ---------- Menu ---------- */
 
-  // The order page shows a 6:5 slice of each photo; this puts the same slice in view.
-  function cropPosition(center) {
-    var position = (Number(center) / 100 - 1 / 3) * 3;
-    return "50% " + Math.round(Math.min(Math.max(position, 0), 1) * 100) + "%";
-  }
-
   function loadMenu() {
     state.menuError = "";
     return api("GET", "menu").then(function (data) {
@@ -1253,8 +1283,9 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     var onMenu = onMenuItems();
     var off = state.menu.items.filter(function (item) { return item.removed; });
     var children = [
-      el("p", { class: "summary", text: plural(onMenu.length, "loaf").replace("loafs", "loaves") + " on the menu · changes show on the order page right away" }),
-      state.menuNote ? el("p", { class: "menu-note", role: "status", text: state.menuNote }) : null
+      state.menuNote ? el("p", { class: "menu-note", role: "status", text: state.menuNote }) : null,
+      el("div", { class: "menu-heading first" }, el("h2", { text: "On the menu now" }), el("span", { class: "count", text: String(onMenu.length) }), el("span", { class: "live", text: "Live" })),
+      el("p", { class: "menu-intro", text: "What customers can order, in this order. Changes show on the order page right away." })
     ];
 
     if (state.menuEditing === "new") children.push(menuForm(null));
@@ -1264,36 +1295,35 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     onMenu.forEach(function (item, index) {
       children.push(state.menuEditing === item.id ? menuForm(item) : menuRow(item, index, onMenu));
     });
-    if (!onMenu.length) children.push(el("p", { class: "empty", text: "Nothing on the menu. Add a loaf, or put one back from below." }));
+    if (!onMenu.length) children.push(el("p", { class: "empty", text: "Nothing on the menu. Add a loaf, or bring one back from past flavours below." }));
 
-    if (off.length) {
-      var details = el("details", { class: "card menu-off" }, el("summary", { text: "Off the menu (" + off.length + ")" }));
-      details.append(el("ul", {}, ...off.map(function (item) {
-        var back = el("button", { type: "button", class: "linkish", text: "Put back on the menu" });
-        back.addEventListener("click", function () {
-          back.disabled = true;
-          api("POST", "menu/" + item.id + "/remove", { removed: false }).then(function (result) {
-            putMenuItem(result.item);
-            state.menuNote = result.item.name + " is back on the menu, at the end.";
-            loadMenu();
-          }).catch(function (error) {
-            back.disabled = false;
-            if (error.message !== "signed-out") alertInCard(back, error.message);
-          });
-        });
-        return el("li", {}, el("span", { text: item.name + " · " + money(item.price) }), back);
-      })));
-      children.push(details);
-    }
+    children.push(
+      el("div", { class: "menu-heading" }, el("h2", { text: "Past flavours" }), el("span", { class: "count", text: String(off.length) }), el("span", { class: "gone", text: "Not for sale" })),
+      el("p", { class: "menu-intro", text: "Off the menu, most recent first. Customers see these greyed out under “Past flavours” on the order page. Bring one back to sell it again." })
+    );
+    off.forEach(function (item) {
+      children.push(state.menuEditing === item.id ? menuForm(item) : pastRow(item));
+    });
+    if (!off.length) children.push(el("p", { class: "empty", text: "No past flavours yet. Loaves you take off the menu land here." }));
 
-    view.replaceChildren(...children);
+    view.replaceChildren(...children.filter(Boolean));
+  }
+
+  // Places a photo in its card the way the order page does (see frameImage in menu.js).
+  function frame(img, item) {
+    var x = Number(item.imageX), y = Number(item.imageY), zoom = Math.max(100, Number(item.imageZoom) || 100);
+    if (!isFinite(x)) x = 50;
+    if (!isFinite(y)) y = 50;
+    img.style.objectPosition = x + "% " + y + "%";
+    img.style.transformOrigin = x + "% " + y + "%";
+    img.style.transform = zoom === 100 ? "" : "scale(" + zoom / 100 + ")";
   }
 
   function menuThumb(item) {
     var box = el("div", { class: "menu-thumb" });
     if (item.imageUrl) {
       var img = el("img", { src: item.imageUrl, alt: "", loading: "lazy" });
-      img.style.objectPosition = cropPosition(item.imageCenter);
+      frame(img, item);
       box.append(img);
     } else {
       box.append(el("div", { class: "menu-tile", text: item.name }));
@@ -1324,13 +1354,13 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     remove.addEventListener("click", function () {
       if (!confirming) {
         confirming = true;
-        remove.textContent = "Yes, take it off (you can put it back later)";
+        remove.textContent = "Yes, move it to past flavours";
         return;
       }
       remove.disabled = true;
       api("POST", "menu/" + item.id + "/remove", { removed: true }).then(function (result) {
         putMenuItem(result.item);
-        state.menuNote = item.name + " is off the menu. It's listed at the bottom if you want it back.";
+        state.menuNote = item.name + " is off the menu, at the top of past flavours.";
         renderMenu();
       }).catch(function (error) {
         remove.disabled = false;
@@ -1357,13 +1387,35 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     );
   }
 
+  function pastRow(item) {
+    var back = el("button", { type: "button", class: "bring-back", text: "Bring back to the menu" });
+    back.addEventListener("click", function () {
+      state.menuEditing = item.id;
+      state.menuNote = "";
+      renderMenu();
+    });
+    return el("article", { class: "card menu-item past" },
+      menuThumb(item),
+      el("div", {},
+        el("h3", { text: item.name },
+          item.vegan ? el("span", { class: "badge vegan", text: "Vegan" }) : null
+        ),
+        el("p", { class: "price" }, el("span", { text: "Last price " + money(item.price) })),
+        item.description ? el("p", { class: "desc", text: item.description }) : null,
+        item.ingredients.length ? el("p", { class: "ingr", text: "Ingredients: " + item.ingredients.join(", ") }) : null
+      ),
+      el("div", { class: "menu-actions" }, back)
+    );
+  }
+
   // Makes a phone photo small enough to load quickly on the order page.
   function shrinkPhoto(file) {
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file);
       var img = new Image();
       img.onload = function () {
-        var scale = Math.min(1, 1000 / img.naturalWidth, 1400 / img.naturalHeight);
+        // Sharp on phone and laptop screens (cards show at up to ~400px, twice that on sharp screens).
+        var scale = Math.min(1, 1200 / img.naturalWidth, 1500 / img.naturalHeight);
         var canvas = document.createElement("canvas");
         canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
         canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -1379,7 +1431,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
             resolve(blob);
           }, "image/jpeg", quality);
         };
-        attempt(0.86);
+        attempt(0.9);
       };
       img.onerror = function () {
         URL.revokeObjectURL(url);
@@ -1404,12 +1456,18 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     });
   }
 
+  var BASE_INGREDIENTS = ["Organic Unbleached All Purpose Flour", "Water", "Sea Salt"];
+
   function menuForm(item) {
     var isNew = !item;
+    // A past flavour opens ready to go back on the menu.
+    var reviving = Boolean(item && item.removed);
     var draft = {
       image: item ? item.image : "",
       imageUrl: item ? item.imageUrl : "",
-      imageCenter: item ? item.imageCenter : 50
+      imageX: item ? item.imageX : 50,
+      imageY: item ? item.imageY : 50,
+      imageZoom: item ? item.imageZoom : 100
     };
     var uid = "menu-" + (item ? item.id : "new") + "-";
     function field(label, input, hint, wide) {
@@ -1433,26 +1491,96 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     var labelField = field("Ribbon text", label, "Shown on the photo, e.g. Limited Time or Holiday Special.", true);
     labelField.hidden = !limited.checked;
 
-    // Photo, with a preview cut the way the order page cuts it.
-    var preview = el("div", { class: "menu-preview" });
-    var position = el("input", { type: "range", min: "0", max: "100", step: "1", value: String(draft.imageCenter) });
-    function drawPreview() {
+    function typedIngredients() {
+      return ingredients.value.split(/[,\n]/).map(function (part) { return part.trim(); }).filter(Boolean);
+    }
+
+    /* ----- The live preview: the order page's card ----- */
+
+    var photoBox = el("div", { class: "photo", title: "Drag to move the photo" });
+    var ingrOpen = false;
+    var info = el("div", { class: "info" });
+    var preview = el("div", { class: "card-preview", "aria-label": "Preview of the card on the order page" }, photoBox, info);
+    var photoImg = null;
+
+    function drawPhoto() {
       var parts = [];
       if (draft.imageUrl) {
-        var img = el("img", { src: draft.imageUrl, alt: "" });
-        img.style.objectPosition = cropPosition(draft.imageCenter);
-        parts.push(img);
+        if (!photoImg || photoImg.getAttribute("src") !== draft.imageUrl) photoImg = el("img", { src: draft.imageUrl, alt: "", draggable: "false" });
+        frame(photoImg, draft);
+        parts.push(photoImg);
       } else {
-        parts.push(el("div", { class: "menu-tile", text: name.value || "No photo yet" }));
+        photoImg = null;
+        parts.push(el("div", { class: "empty-photo", text: "Choose a photo to see it here" }));
       }
-      if (limited.checked) parts.push(el("span", { class: "ribbon-tag", text: label.value || "Limited Time" }));
-      if (vegan.checked) parts.push(el("span", { class: "vegan-tag", text: "Vegan" }));
-      preview.replaceChildren(...parts);
+      if (limited.checked) {
+        var words = (label.value.trim() || "Limited Time").split(/\s+/);
+        parts.push(el("span", { class: "ribbon" }, el("span", { class: "big", text: words[0] }), words.length > 1 ? el("span", { class: "small", text: words.slice(1).join(" ") }) : null));
+      }
+      if (vegan.checked) parts.push(el("span", { class: "vegan", text: "Vegan" }));
+      photoBox.replaceChildren(...parts);
     }
+
+    function drawInfo() {
+      var cents = Math.round(Number(price.value) * 100);
+      var toggle = el("button", { type: "button", class: "ingr-toggle", text: "Ingredients " + (ingrOpen ? "▴" : "▾") });
+      toggle.addEventListener("click", function () { ingrOpen = !ingrOpen; drawInfo(); });
+      info.replaceChildren(...[
+        el("h4", { class: "name", text: name.value.trim() || "Loaf name" }),
+        el("p", { class: "desc", text: description.value.trim() || "Your description shows here." }),
+        toggle,
+        ingrOpen ? el("p", { class: "ingr", text: BASE_INGREDIENTS.concat(typedIngredients()).join(", ") }) : null,
+        el("p", { class: "price", text: isFinite(cents) && cents > 0 ? money(cents) : "$0.00" }),
+        el("div", { class: "qty" }, el("span", { class: "off", text: "−" }), el("strong", { text: "0" }), el("span", { text: "+" }))
+      ].filter(Boolean));
+    }
+
+    // Drag the photo to move it.
+    var dragging = null;
+    photoBox.addEventListener("pointerdown", function (event) {
+      if (!draft.imageUrl) return;
+      dragging = { x: event.clientX, y: event.clientY, startX: draft.imageX, startY: draft.imageY };
+      photoBox.setPointerCapture(event.pointerId);
+      photoBox.classList.add("dragging");
+    });
+    photoBox.addEventListener("pointermove", function (event) {
+      if (!dragging) return;
+      var box = photoBox.getBoundingClientRect();
+      var speed = 150 / Math.max(draft.imageZoom / 100, 1);
+      draft.imageX = Math.round(Math.min(100, Math.max(0, dragging.startX - (event.clientX - dragging.x) / box.width * speed)));
+      draft.imageY = Math.round(Math.min(100, Math.max(0, dragging.startY - (event.clientY - dragging.y) / box.height * speed)));
+      if (photoImg) frame(photoImg, draft);
+    });
+    function stopDrag() {
+      dragging = null;
+      photoBox.classList.remove("dragging");
+    }
+    photoBox.addEventListener("pointerup", stopDrag);
+    photoBox.addEventListener("pointercancel", stopDrag);
+
+    // Zoom: 100% just fills the card (it never goes smaller, so there are no gaps).
+    var zoom = el("input", { type: "range", min: "100", max: "300", step: "5", value: String(draft.imageZoom), "aria-label": "Zoom" });
+    var percent = el("span", { class: "percent", text: draft.imageZoom + "%" });
+    function setZoom(value) {
+      draft.imageZoom = Math.min(300, Math.max(100, Math.round(value / 5) * 5));
+      zoom.value = String(draft.imageZoom);
+      percent.textContent = draft.imageZoom + "%";
+      if (photoImg) frame(photoImg, draft);
+    }
+    zoom.addEventListener("input", function () { setZoom(Number(zoom.value)); });
+    var zoomOut = el("button", { type: "button", "aria-label": "Zoom out", text: "−", onclick: function () { setZoom(draft.imageZoom - 10); } });
+    var zoomIn = el("button", { type: "button", "aria-label": "Zoom in", text: "+", onclick: function () { setZoom(draft.imageZoom + 10); } });
+    var reset = el("button", { type: "button", class: "linkish", text: "Reset photo", onclick: function () {
+      draft.imageX = 50;
+      draft.imageY = 50;
+      setZoom(100);
+    } });
+
+    reset.hidden = !draft.imageUrl;
     var file = el("input", { type: "file", accept: "image/*", hidden: "hidden" });
     var choose = el("button", { type: "button", class: "pill", text: draft.imageUrl ? "Change photo" : "Choose photo", onclick: function () { file.click(); } });
     var status = el("span", { class: "photo-status", role: "status" });
-    var save = el("button", { type: "button", class: "primary", text: isNew ? "Add to the menu" : "Save changes" });
+    var save = el("button", { type: "button", class: "primary", text: isNew || reviving ? "Put it on the menu" : "Save changes" });
 
     file.addEventListener("change", function () {
       var picked = file.files && file.files[0];
@@ -1464,11 +1592,13 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       shrinkPhoto(picked).then(uploadPhoto).then(function (result) {
         draft.image = result.image;
         draft.imageUrl = result.imageUrl;
-        draft.imageCenter = 50;
-        position.value = "50";
-        status.textContent = "Photo uploaded. Save to use it.";
+        draft.imageX = 50;
+        draft.imageY = 50;
+        setZoom(100);
+        status.textContent = "Uploaded. Drag or zoom to frame it, then save.";
         choose.textContent = "Change photo";
-        drawPreview();
+        reset.hidden = false;
+        drawPhoto();
       }).catch(function (error) {
         status.textContent = error.message === "signed-out" ? "" : error.message;
       }).then(function () {
@@ -1476,17 +1606,18 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
         save.disabled = false;
       });
     });
-    position.addEventListener("input", function () {
-      draft.imageCenter = Number(position.value);
-      drawPreview();
-    });
-    [vegan, limited, label, name].forEach(function (input) {
+
+    [vegan, limited, label].forEach(function (input) {
       input.addEventListener("input", function () {
         labelField.hidden = !limited.checked;
-        drawPreview();
+        drawPhoto();
       });
     });
-    drawPreview();
+    [name, description, price, ingredients].forEach(function (input) {
+      input.addEventListener("input", drawInfo);
+    });
+    drawPhoto();
+    drawInfo();
 
     var error = el("p", { class: "error", role: "alert", hidden: "hidden" });
 
@@ -1496,20 +1627,27 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       var body = {
         name: name.value,
         description: description.value,
-        ingredients: ingredients.value.split(/[,\n]/).map(function (part) { return part.trim(); }).filter(Boolean),
+        ingredients: typedIngredients(),
         price: Math.round(Number(price.value) * 100),
         maxQuantity: Number(most.value),
         vegan: vegan.checked,
         limited: limited.checked,
         limitedLabel: label.value.trim() || "Limited Time",
         image: draft.image,
-        imageCenter: draft.imageCenter
+        imageX: draft.imageX,
+        imageY: draft.imageY,
+        imageZoom: draft.imageZoom
       };
       api("POST", isNew ? "menu" : "menu/" + item.id, body).then(function (result) {
+        return reviving ? api("POST", "menu/" + item.id + "/remove", { removed: false }) : result;
+      }).then(function (result) {
         putMenuItem(result.item);
         state.menuEditing = null;
-        state.menuNote = (isNew ? "Added " : "Saved ") + result.item.name + ". It's on the order page now.";
-        renderMenu();
+        state.menuNote = reviving
+          ? result.item.name + " is back on the menu, at the end. Use the arrows to move it."
+          : (isNew ? "Added " : "Saved ") + result.item.name + ". It's on the order page now.";
+        if (reviving) loadMenu(); else renderMenu();
+        window.scrollTo(0, 0);
       }).catch(function (problem) {
         save.disabled = false;
         if (problem.message === "signed-out") return;
@@ -1518,26 +1656,33 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       });
     });
 
-    return el("div", { class: "card drop-form menu-form" },
-      el("h3", { text: isNew ? "Add a loaf" : "Edit " + item.name }),
-      el("div", { class: "photo" },
-        preview,
-        el("div", {},
-          el("div", { class: "photo-buttons" }, choose, status),
-          file,
-          field("Photo position", position, "If the loaf looks cut off, slide until it sits in the middle.", false)
+    return el("div", { class: "card menu-form" },
+      el("h3", { text: isNew ? "Add a loaf" : reviving ? "Bring back " + item.name : "Edit " + item.name }),
+      reviving ? el("p", { class: "hint", text: "Check the price, photo and ingredients, then put it on the menu. It goes at the end." }) : null,
+      el("div", { class: "menu-editor" },
+        el("div", { class: "menu-editor-side" },
+          el("span", { class: "label", text: "Preview: how it looks on the order page" }),
+          preview,
+          el("div", { class: "photo-tools" },
+            el("div", { class: "row" }, choose, file, reset),
+            el("div", { class: "zoom" }, zoomOut, zoom, zoomIn),
+            el("div", { class: "row" }, el("span", { class: "photo-status", text: "Zoom" }), percent, status),
+            el("p", { class: "hint", text: "The photo always fills the card. Drag it to choose which part shows, and zoom in to crop tighter." })
+          )
+        ),
+        el("div", { class: "drop-form" },
+          field("Name", name, null, true),
+          field("Price ($)", price),
+          field("Most per order", most),
+          field("Description", description, null, true),
+          field("Ingredients", ingredients, "Separate with commas. Flour, water and sea salt are listed on every loaf automatically.", true),
+          el("label", { class: "check", for: vegan.id }, vegan, el("span", {}, "Vegan", el("small", { text: "Shows a green Vegan tag on the photo." }))),
+          el("label", { class: "check", for: limited.id }, limited, el("span", {}, "Limited time", el("small", { text: "Shows a gold ribbon on the photo." }))),
+          labelField,
+          error,
+          el("div", { class: "buttons" }, save, el("button", { type: "button", class: "pill", text: "Cancel", onclick: function () { state.menuEditing = null; renderMenu(); } }))
         )
-      ),
-      field("Name", name, null, true),
-      field("Price ($)", price),
-      field("Most per order", most),
-      field("Description", description, null, true),
-      field("Ingredients", ingredients, "Separate with commas. Flour, water and sea salt are listed on every loaf automatically.", true),
-      el("label", { class: "check", for: vegan.id }, vegan, el("span", {}, "Vegan", el("small", { text: "Shows a green Vegan tag on the photo." }))),
-      el("label", { class: "check", for: limited.id }, limited, el("span", {}, "Limited time", el("small", { text: "Shows a gold ribbon on the photo." }))),
-      labelField,
-      error,
-      el("div", { class: "buttons" }, save, el("button", { type: "button", class: "pill", text: "Cancel", onclick: function () { state.menuEditing = null; renderMenu(); } }))
+      )
     );
   }
 

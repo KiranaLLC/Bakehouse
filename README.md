@@ -375,11 +375,17 @@ You change the menu on the admin page's **Menu** tab:
   automatically), a photo, and the **Vegan** and **Limited time** tags.
   Limited time puts a gold ribbon on the photo; you choose its words
   ("Limited Time", "Holiday Special").
-- **Edit** changes any of those. **Photo position** moves the photo up or
-  down if the loaf looks cut off on the order page.
-- **Take off the menu** hides a loaf from the order page. It's listed under
-  **Off the menu** at the bottom, with **Put back on the menu**. Old orders
-  keep the loaf's name either way.
+- **Edit** changes any of those. The editor shows a live preview of the
+  loaf's card exactly as the order page shows it: drag the photo to move it,
+  and zoom in (up to 300%) to crop tighter. The photo always fills the card,
+  like every other loaf. **Reset photo** puts it back to the start.
+- The tab has two lists: **On the menu now** (what customers can order) and
+  **Past flavours** (off the menu, most recent first; customers see these
+  greyed out under "Past flavours" on the order page).
+- **Take off the menu** moves a loaf to the top of Past flavours.
+  **Bring back to the menu** opens a past flavour with its old details
+  filled in, so you can check the price and photo, then puts it at the end
+  of the menu. Old orders keep the loaf's name either way.
 - The arrows change the order loaves appear in.
 
 Changes show on the order page right away, and checkout charges the price
@@ -387,9 +393,9 @@ on the Menu tab. Nothing needs deploying.
 
 The menu lives in the pickup database (tables `menu_items` and
 `menu_photos`, which make themselves). The first time the Menu tab is
-opened, it starts from `PRODUCTS` in `macros.js`; after that, editing
-`PRODUCTS` changes nothing (it's only used if the database can't be read).
-Photos are shrunk in the browser before uploading (about 1000px wide) and
+opened, it starts from `PRODUCTS` and `PAST_FLAVOURS` in `macros.js`; after
+that, editing them changes nothing (it's only used if the database can't be read).
+Photos are shrunk in the browser before uploading (up to 1200px wide) and
 served by the checkout worker at `/api/menu/photo/<id>`.
 
 ### Updating the worker later

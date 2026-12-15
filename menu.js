@@ -53,7 +53,7 @@ export function ribbonWords(product) {
 }
 
 /*
-  How a loaf's photo sits in its 6:5 card: { x, y } is
+  How a loaf's photo sits in its 4:5 card: { x, y } is
   the object-position (%) and zoom how far it's zoomed
   in (100 = just fills the card, the smallest). Older loaves only
   have imageCenter: how far down the photo the loaf's

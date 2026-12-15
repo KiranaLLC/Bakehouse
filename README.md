@@ -395,7 +395,7 @@ The menu lives in the pickup database (tables `menu_items` and
 `menu_photos`, which make themselves). The first time the Menu tab is
 opened, it starts from `PRODUCTS` and `PAST_FLAVOURS` in `macros.js`; after
 that, editing them changes nothing (it's only used if the database can't be read).
-Photos are shrunk in the browser before uploading (about 1000px wide) and
+Photos are shrunk in the browser before uploading (up to 1200px wide) and
 served by the checkout worker at `/api/menu/photo/<id>`.
 
 ### Updating the worker later

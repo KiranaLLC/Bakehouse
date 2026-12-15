@@ -346,8 +346,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 
   /* Menu */
   .menu-note { margin: 0 0 12px; color: var(--good); font-weight: 600; }
-  .menu-item { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; align-items: start; }
-  .menu-thumb { width: 132px; aspect-ratio: 6 / 5; border-radius: 10px; overflow: hidden; background: #efe4c4; }
+  .menu-item { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 14px; align-items: start; }
+  .menu-thumb { width: 104px; aspect-ratio: 4 / 5; border-radius: 10px; overflow: hidden; background: #efe4c4; }
   .menu-thumb img, .menu-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .menu-tile { display: flex; align-items: center; justify-content: center; text-align: center; height: 100%; padding: 8px; font-weight: 700; font-size: .85rem; color: var(--deep-brown); }
   .menu-item h3 { margin: 0 0 4px; font-size: 1.05rem; color: var(--deep-brown); }
@@ -370,7 +370,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .menu-editor-side .label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 6px; }
   /* A copy of the order page's card, so what you see is what customers see. */
   .card-preview { position: relative; width: 340px; max-width: 100%; background: #f7f0d9; border: 1px solid rgba(77, 26, 0, .2); border-radius: 14px; overflow: hidden; }
-  .card-preview .photo { position: relative; aspect-ratio: 6 / 5; overflow: hidden; background: #efe4c4; cursor: grab; touch-action: none; user-select: none; }
+  .card-preview .photo { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: #efe4c4; cursor: grab; touch-action: none; user-select: none; }
   .card-preview .photo.dragging { cursor: grabbing; }
   .card-preview .photo img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
   .card-preview .photo .empty-photo { display: flex; height: 100%; align-items: center; justify-content: center; text-align: center; padding: 20px; color: var(--muted); font-weight: 600; }
@@ -408,8 +408,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .menu-item.past h3 { color: var(--muted); }
   .bring-back { font: inherit; font-weight: 700; font-size: .9rem; padding: 7px 14px; border-radius: 999px; border: 1.5px solid var(--good); background: white; color: var(--good); cursor: pointer; }
   @media (max-width: 560px) {
-    .menu-item { grid-template-columns: 96px minmax(0, 1fr); }
-    .menu-thumb { width: 96px; }
+    .menu-item { grid-template-columns: 80px minmax(0, 1fr); }
+    .menu-thumb { width: 80px; }
   }
   @media (max-width: 760px) {
     .menu-editor { grid-template-columns: 1fr; }
@@ -1076,13 +1076,13 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     var list = el("div", { id: "gift-list" });
 
     var waiting = cards.filter(function (card) { return card.source === "purchase" && card.recipientEmail && !card.emailedAt && !card.cancelledAt; }).length;
-    view.replaceChildren(
+    view.replaceChildren(...[
       el("p", { class: "summary", text: plural(cards.length, "gift card") + " \u00b7 " + money(outstanding) + " still to spend" }),
       waiting ? el("p", { class: "gift-waiting", text: plural(waiting, "bought gift card") + " not emailed yet. Nothing is sent automatically: press \u201cEmail it to them\u201d on each one when you're ready." }) : null,
       issueGiftForm(),
       search,
       list
-    );
+    ].filter(Boolean));
     search.addEventListener("input", function () {
       state.giftQuery = search.value;
       fillGifts(list);
@@ -1414,7 +1414,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       var url = URL.createObjectURL(file);
       var img = new Image();
       img.onload = function () {
-        var scale = Math.min(1, 1000 / img.naturalWidth, 1400 / img.naturalHeight);
+        // Sharp on phone and laptop screens (cards show at up to ~400px, twice that on sharp screens).
+        var scale = Math.min(1, 1200 / img.naturalWidth, 1500 / img.naturalHeight);
         var canvas = document.createElement("canvas");
         canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
         canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -1430,7 +1431,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
             resolve(blob);
           }, "image/jpeg", quality);
         };
-        attempt(0.86);
+        attempt(0.9);
       };
       img.onerror = function () {
         URL.revokeObjectURL(url);
@@ -1524,14 +1525,14 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       var cents = Math.round(Number(price.value) * 100);
       var toggle = el("button", { type: "button", class: "ingr-toggle", text: "Ingredients " + (ingrOpen ? "▴" : "▾") });
       toggle.addEventListener("click", function () { ingrOpen = !ingrOpen; drawInfo(); });
-      info.replaceChildren(
+      info.replaceChildren(...[
         el("h4", { class: "name", text: name.value.trim() || "Loaf name" }),
         el("p", { class: "desc", text: description.value.trim() || "Your description shows here." }),
         toggle,
         ingrOpen ? el("p", { class: "ingr", text: BASE_INGREDIENTS.concat(typedIngredients()).join(", ") }) : null,
         el("p", { class: "price", text: isFinite(cents) && cents > 0 ? money(cents) : "$0.00" }),
         el("div", { class: "qty" }, el("span", { class: "off", text: "−" }), el("strong", { text: "0" }), el("span", { text: "+" }))
-      );
+      ].filter(Boolean));
     }
 
     // Drag the photo to move it.

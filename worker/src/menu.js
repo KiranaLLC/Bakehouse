@@ -115,8 +115,15 @@ async function ensureTables(env) {
         now
       ).run();
     }
-    await seedPastFlavours(env, now);
   }
+
+  // Once, also on a menu set up before past flavours were here: copy them in.
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS menu_steps (
+    step TEXT PRIMARY KEY,
+    done_at TEXT NOT NULL
+  )`).run();
+  const pastStep = await env.DB.prepare("INSERT OR IGNORE INTO menu_steps (step, done_at) VALUES ('past_flavours', ?1)").bind(now).run();
+  if (pastStep.meta?.changes) await seedPastFlavours(env);
   ready.add(env.DB);
 }
 
@@ -125,18 +132,28 @@ async function ensureTables(env) {
   menu, newest first. A retired loaf keeps its old id
   (RETIRED_PRODUCTS), so its old orders still match.
 */
-async function seedPastFlavours(env, now) {
-  const taken = new Set((await env.DB.prepare("SELECT id FROM menu_items").all()).results.map(({ id }) => id));
+async function seedPastFlavours(env) {
+  // Loaves already taken off the menu here stay first: give any without a date their last change.
+  await env.DB.prepare("UPDATE menu_items SET removed_at = updated_at WHERE removed = 1 AND removed_at = ''").run();
+  const rows = (await env.DB.prepare("SELECT id, name FROM menu_items").all()).results;
+  const taken = new Set(rows.map(({ id }) => id));
+  // A past flavour already here (on the menu or off it) isn't added twice.
+  const names = new Set(rows.map(({ name }) => String(name).trim().toLowerCase()));
+  // Dated long ago, newest first, so they sort after anything taken off the menu here.
+  const longAgo = Date.parse("2000-01-01T00:00:00Z");
+  const now = new Date().toISOString();
   const retiredIds = Object.fromEntries(Object.entries(RETIRED_PRODUCTS).map(([id, name]) => [name.toLowerCase(), id]));
   let order = 0;
   for (const [index, flavour] of STARTING_PAST.entries()) {
+    if (names.has(flavour.name.trim().toLowerCase())) continue;
+    names.add(flavour.name.trim().toLowerCase());
     const known = retiredIds[flavour.name.toLowerCase()];
     const id = known && !taken.has(known) ? known : newId(flavour.name, taken);
     if (taken.has(id)) continue;
     taken.add(id);
     order += 10;
     // One second apart, newest first, so they keep their order.
-    const removedAt = new Date(Date.parse(now) - index * 1000).toISOString();
+    const removedAt = new Date(longAgo - index * 1000).toISOString();
     await env.DB.prepare(`INSERT OR IGNORE INTO menu_items
       (id, name, description, ingredients, price_cents, max_quantity, vegan, limited, limited_label, image, image_center, sort_order, removed, removed_at, updated_at)
       VALUES (?1, ?2, ?3, ?4, 1600, 6, 0, 0, '', ?5, ?6, ?7, 1, ?8, ?9)`).bind(

@@ -295,3 +295,33 @@ test("each loaf keeps its photo framing: position and zoom", async () => {
     assert.equal(status, 400, JSON.stringify(bad));
   }
 });
+
+test("a menu set up before past flavours existed gets them once, after its own", async () => {
+  // The first version's tables: no past flavours, Pesto taken off, Margherita added by hand.
+  const stamp = "2026-12-14T20:00:00.000Z";
+  await env.DB.prepare(`CREATE TABLE menu_items (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+    ingredients TEXT NOT NULL DEFAULT '[]', price_cents INTEGER NOT NULL, max_quantity INTEGER NOT NULL DEFAULT 6, vegan INTEGER NOT NULL DEFAULT 0,
+    limited INTEGER NOT NULL DEFAULT 0, limited_label TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', image_center INTEGER NOT NULL DEFAULT 50,
+    sort_order INTEGER NOT NULL, removed INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`).run();
+  await env.DB.prepare("CREATE TABLE menu_state (id INTEGER PRIMARY KEY CHECK (id = 1), seeded_at TEXT NOT NULL)").run();
+  await env.DB.prepare("INSERT INTO menu_state VALUES (1, ?1)").bind(stamp).run();
+  await env.DB.prepare("INSERT INTO menu_items (id, name, price_cents, sort_order, removed, updated_at) VALUES ('house_white', 'House White', 1200, 10, 0, ?1)").bind(stamp).run();
+  await env.DB.prepare("INSERT INTO menu_items (id, name, price_cents, sort_order, removed, updated_at) VALUES ('pesto', 'Pesto', 1600, 20, 1, ?1)").bind(stamp).run();
+  await env.DB.prepare("INSERT INTO menu_items (id, name, price_cents, sort_order, removed, updated_at) VALUES ('margherita', 'Margherita', 1700, 30, 0, ?1)").bind(stamp).run();
+
+  const cookie = await signIn();
+  const { body } = await admin("GET", "/admin/api/menu", { cookie });
+  const past = body.items.filter(({ removed }) => removed).map(({ name }) => name);
+  assert.equal(past[0], "Pesto", "what was taken off here comes first");
+  assert.deepEqual(past.slice(1), STARTING_PAST.map(({ name }) => name).filter(name => name !== "Margherita"));
+  assert.equal(body.items.filter(({ name }) => name === "Margherita").length, 1, "no second Margherita");
+  assert.deepEqual(body.items.filter(({ removed }) => !removed).map(({ id }) => id), ["house_white", "margherita"]);
+
+  // Opening the tab again doesn't add them twice.
+  const again = await admin("GET", "/admin/api/menu", { cookie });
+  assert.equal(again.body.items.length, body.items.length);
+
+  const menu = await (await checkout("GET", "/api/menu")).json();
+  assert.equal(menu.past[0].name, "Pesto");
+  assert.equal(menu.past.length, past.length);
+});

@@ -276,7 +276,7 @@ function cleanItem(input = {}) {
   const imageY = number(input.imageY, centerToY(imageCenter));
   const imageZoom = number(input.imageZoom, 100);
   if (![imageX, imageY].every(value => Number.isFinite(value) && value >= 0 && value <= 100)) throw new MenuError("Please move the photo back inside the card.");
-  if (!Number.isFinite(imageZoom) || imageZoom < 50 || imageZoom > 300) throw new MenuError("Please set the zoom from 50% to 300%.");
+  if (!Number.isFinite(imageZoom) || imageZoom < 100 || imageZoom > 300) throw new MenuError("Please set the zoom from 100% to 300%.");
 
   const image = String(input.image ?? "").trim();
   if (image && !/^photo:\d+$/.test(image) && !/^\.\/img\/menu\/[\w.-]+\.(jpe?g|png|webp)$/i.test(image)) {

@@ -284,13 +284,13 @@ test("each loaf keeps its photo framing: position and zoom", async () => {
   const bacon = body.items.find(({ id }) => id === "bacon_cheddar");
   assert.deepEqual([bacon.imageX, bacon.imageY, bacon.imageZoom], [50, 56, 100]);
 
-  const saved = await admin("POST", "/admin/api/menu", { cookie, body: { ...cinnamon, imageX: 30, imageY: 80, imageZoom: 70 } });
-  assert.deepEqual([saved.body.item.imageX, saved.body.item.imageY, saved.body.item.imageZoom], [30, 80, 70]);
+  const saved = await admin("POST", "/admin/api/menu", { cookie, body: { ...cinnamon, imageX: 30, imageY: 80, imageZoom: 140 } });
+  assert.deepEqual([saved.body.item.imageX, saved.body.item.imageY, saved.body.item.imageZoom], [30, 80, 140]);
   const menu = await (await checkout("GET", "/api/menu")).json();
   const last = menu.items.at(-1);
-  assert.deepEqual([last.imageX, last.imageY, last.imageZoom], [30, 80, 70]);
+  assert.deepEqual([last.imageX, last.imageY, last.imageZoom], [30, 80, 140]);
 
-  for (const bad of [{ imageZoom: 20 }, { imageZoom: 500 }, { imageX: -5 }, { imageY: 140 }]) {
+  for (const bad of [{ imageZoom: 90 }, { imageZoom: 500 }, { imageX: -5 }, { imageY: 140 }]) {
     const { status } = await admin("POST", "/admin/api/menu", { cookie, body: { ...cinnamon, ...bad } });
     assert.equal(status, 400, JSON.stringify(bad));
   }

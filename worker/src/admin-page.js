@@ -36,14 +36,13 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   header {
     background: var(--deep-brown);
     color: var(--cream);
-    padding: 14px 16px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
     position: sticky;
     top: 0;
     z-index: 2;
   }
+  /* The header and its tabs keep one width on every tab, so nothing jumps. */
+  header .bar, header .tabs { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+  header .bar { display: flex; align-items: center; gap: 12px; padding-top: 12px; padding-bottom: 10px; }
   header h1 { font-size: 1.05rem; margin: 0; flex: 1; font-weight: 600; }
   header button { background: none; border: 1px solid rgba(240,231,200,.5); color: var(--cream); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .85rem; cursor: pointer; }
   main { max-width: 720px; margin: 0 auto; padding: 16px; }
@@ -60,17 +59,14 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .primary:disabled { opacity: .6; cursor: default; }
   .error { color: var(--terracotta); margin: 0 0 12px; }
 
-  /* Tabs */
-  .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
-  .tabs button { flex: 1; padding: 10px; font: inherit; font-weight: 600; border-radius: 999px; border: 1px solid var(--deep-brown); background: transparent; color: var(--deep-brown); cursor: pointer; }
-  .tabs button[aria-selected="true"] { background: var(--deep-brown); color: var(--cream); }
-  .tabs button { white-space: nowrap; }
-  /* Phones: five tabs scroll sideways instead of squashing. */
-  @media (max-width: 560px) {
-    .tabs { overflow-x: auto; gap: 6px; padding-bottom: 2px; scrollbar-width: none; }
-    .tabs::-webkit-scrollbar { display: none; }
-    .tabs button { flex: 0 0 auto; padding: 9px 16px; }
-  }
+  /* Tabs: a row of links along the bottom of the header. More fit as
+     they're added; on narrow screens the row scrolls sideways. */
+  header .tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  header .tabs::-webkit-scrollbar { display: none; }
+  header .tabs button { flex: 0 0 auto; padding: 10px 14px 12px; font: inherit; font-weight: 600; font-size: .95rem; white-space: nowrap; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: rgba(240, 231, 200, .7); cursor: pointer; }
+  header .tabs button:hover { color: var(--cream); }
+  header .tabs button[aria-selected="true"] { color: var(--cream); border-bottom-color: #e9c76a; }
+  header .tabs .sep { flex: 0 0 1px; margin: 12px 8px 14px; background: rgba(240, 231, 200, .25); }
 
   .summary { color: var(--muted); margin: 0 0 16px; }
 
@@ -370,7 +366,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .menu-form h3 { grid-column: 1 / -1; margin: 0; color: var(--deep-brown); }
   .menu-editor { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; align-items: start; }
   .menu-editor .drop-form { padding: 0; border: 0; background: none; margin: 0; }
-  .menu-editor-side { position: sticky; top: 76px; }
+  .menu-editor-side { position: sticky; top: 120px; }
   .menu-editor-side .label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 6px; }
   /* A copy of the order page's card, so what you see is what customers see. */
   .card-preview { position: relative; width: 340px; max-width: 100%; background: #f7f0d9; border: 1px solid rgba(77, 26, 0, .2); border-radius: 14px; overflow: hidden; }
@@ -424,9 +420,19 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <body>
 
 <header>
-  <h1>Kirana Bakehouse · Admin</h1>
-  <button id="refresh" type="button" hidden>Refresh</button>
-  <button id="signout" type="button" hidden>Sign out</button>
+  <div class="bar">
+    <h1>Kirana Bakehouse · Admin</h1>
+    <button id="refresh" type="button" hidden>Refresh</button>
+    <button id="signout" type="button" hidden>Sign out</button>
+  </div>
+  <nav id="tabs" class="tabs" role="tablist" aria-label="Sections" hidden>
+    <button id="tab-calendar" type="button" role="tab" aria-selected="true">Calendar</button>
+    <button id="tab-orders" type="button" role="tab" aria-selected="false">Orders</button>
+    <button id="tab-past" type="button" role="tab" aria-selected="false">Past orders</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button id="tab-menu" type="button" role="tab" aria-selected="false">Menu</button>
+    <button id="tab-gifts" type="button" role="tab" aria-selected="false">Gift cards</button>
+  </nav>
 </header>
 
 <main>
@@ -440,13 +446,6 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   </form>
 
   <div id="app" hidden>
-    <div class="tabs" role="tablist">
-      <button id="tab-calendar" type="button" role="tab" aria-selected="true">Calendar</button>
-      <button id="tab-orders" type="button" role="tab" aria-selected="false">Orders</button>
-      <button id="tab-past" type="button" role="tab" aria-selected="false">Past</button>
-      <button id="tab-gifts" type="button" role="tab" aria-selected="false">Gift cards</button>
-      <button id="tab-menu" type="button" role="tab" aria-selected="false">Menu</button>
-    </div>
     <p id="summary" class="summary"></p>
     <p id="load-error" class="error" role="alert" hidden></p>
     <section id="calendar-view"></section>
@@ -522,6 +521,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     $("app").hidden = true;
     $("refresh").hidden = true;
     $("signout").hidden = true;
+    $("tabs").hidden = true;
     $("signin").hidden = false;
     $("signin-error").hidden = !message;
     $("signin-error").textContent = message || "";
@@ -588,11 +588,13 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       $("app").hidden = false;
       $("refresh").hidden = false;
       $("signout").hidden = false;
+      $("tabs").hidden = false;
       render();
     }).catch(function (error) {
       if (error.message === "signed-out") return;
       $("loading").hidden = true;
       $("app").hidden = false;
+      $("tabs").hidden = false;
       $("load-error").hidden = false;
       $("load-error").textContent = "Couldn't load orders: " + error.message;
     }).then(function () {
@@ -1309,7 +1311,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 
   // Places a photo in its card the way the order page does (see frameImage in menu.js).
   function frame(img, item) {
-    var x = Number(item.imageX), y = Number(item.imageY), zoom = Number(item.imageZoom) || 100;
+    var x = Number(item.imageX), y = Number(item.imageY), zoom = Math.max(100, Number(item.imageZoom) || 100);
     if (!isFinite(x)) x = 50;
     if (!isFinite(y)) y = 50;
     img.style.objectPosition = x + "% " + y + "%";
@@ -1555,11 +1557,11 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     photoBox.addEventListener("pointerup", stopDrag);
     photoBox.addEventListener("pointercancel", stopDrag);
 
-    // Zoom: 100% just fills the card; less shows more of the photo.
-    var zoom = el("input", { type: "range", min: "50", max: "300", step: "5", value: String(draft.imageZoom), "aria-label": "Zoom" });
+    // Zoom: 100% just fills the card (it never goes smaller, so there are no gaps).
+    var zoom = el("input", { type: "range", min: "100", max: "300", step: "5", value: String(draft.imageZoom), "aria-label": "Zoom" });
     var percent = el("span", { class: "percent", text: draft.imageZoom + "%" });
     function setZoom(value) {
-      draft.imageZoom = Math.min(300, Math.max(50, Math.round(value / 5) * 5));
+      draft.imageZoom = Math.min(300, Math.max(100, Math.round(value / 5) * 5));
       zoom.value = String(draft.imageZoom);
       percent.textContent = draft.imageZoom + "%";
       if (photoImg) frame(photoImg, draft);
@@ -1664,7 +1666,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
             el("div", { class: "row" }, choose, file, reset),
             el("div", { class: "zoom" }, zoomOut, zoom, zoomIn),
             el("div", { class: "row" }, el("span", { class: "photo-status", text: "Zoom" }), percent, status),
-            el("p", { class: "hint", text: "Drag the photo to move it. Zoom in to crop tighter, or out to show more of the loaf." })
+            el("p", { class: "hint", text: "The photo always fills the card. Drag it to choose which part shows, and zoom in to crop tighter." })
           )
         ),
         el("div", { class: "drop-form" },

@@ -55,7 +55,7 @@ export function ribbonWords(product) {
 /*
   How a loaf's photo sits in its 6:5 card: { x, y } is
   the object-position (%) and zoom how far it's zoomed
-  in (100 = just fills the card). Older loaves only
+  in (100 = just fills the card, the smallest). Older loaves only
   have imageCenter: how far down the photo the loaf's
   middle is.
 */
@@ -66,7 +66,8 @@ export function photoFraming(product) {
   return {
     x: Number.isFinite(product.imageX) ? product.imageX : 50,
     y,
-    zoom: Number.isFinite(product.imageZoom) ? product.imageZoom : 100
+    // Never below 100%: the photo always fills its card.
+    zoom: Number.isFinite(product.imageZoom) ? Math.max(100, product.imageZoom) : 100
   };
 }
 

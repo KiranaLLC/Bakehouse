@@ -377,8 +377,8 @@ You change the menu on the admin page's **Menu** tab:
   ("Limited Time", "Holiday Special").
 - **Edit** changes any of those. The editor shows a live preview of the
   loaf's card exactly as the order page shows it: drag the photo to move it,
-  and zoom in or out (50% to 300%) if the loaf looks cut off. **Reset photo**
-  puts it back to fill the card.
+  and zoom in (up to 300%) to crop tighter. The photo always fills the card,
+  like every other loaf. **Reset photo** puts it back to the start.
 - The tab has two lists: **On the menu now** (what customers can order) and
   **Past flavours** (off the menu, most recent first; customers see these
   greyed out under "Past flavours" on the order page).

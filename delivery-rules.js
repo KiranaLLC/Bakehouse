@@ -2,7 +2,8 @@
  * Delivery and pricing rules shared by the order page and the checkout
  * server, so what the customer sees is exactly what they are charged.
  */
-import { DELIVERY, DELIVERY_SERVICE, MONEY, PRODUCTS, SERVICE_FEE } from "./macros.js";
+import { DELIVERY, DELIVERY_SERVICE, MONEY, SERVICE_FEE } from "./macros.js";
+import { PRODUCTS } from "./menu.js";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 

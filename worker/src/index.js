@@ -10,6 +10,8 @@ Runs on Cloudflare Workers. The website calls it to:
   POST /api/gift-cards/check        what's left on a gift card?
   POST /api/create-checkout-session start a Stripe payment for an order
   GET  /api/capacity                loaves still available on each delivery date
+  GET  /api/menu                    the loaves on the menu (changed on the admin page)
+  GET  /api/menu/photo/<id>          a photo uploaded on the admin page's Menu tab
   GET  /api/drops                   upcoming pickup drops and whether they're open
   POST /api/subscribe               join the "next drop" email list
   GET  /api/order-summary           details of a paid order, for the thank-you page
@@ -32,7 +34,9 @@ browser. The Stripe secret key lives here too.
 ==================================================
 */
 
-import { API, DELIVERY, DELIVERY_SERVICE, PICKUP, PRODUCTS, SERVICE_FEE, TIP } from "../../macros.js";
+import { API, DELIVERY, DELIVERY_SERVICE, PICKUP, SERVICE_FEE, TIP } from "../../macros.js";
+import { PRODUCTS } from "../../menu.js";
+import { menuPhotoResponse, publicMenu, refreshMenu } from "./menu.js";
 import {
   calculateDeliveryFee,
   calculateDiscount,
@@ -89,6 +93,15 @@ export default {
 
     try {
 
+      // The menu as changed on the admin page (prices, names, what's on it).
+      await refreshMenu(env);
+
+      // Uploaded menu photos, shown on the order page.
+      const photo = request.method === "GET" && /^\/api\/menu\/photo\/(\d+)$/.exec(url.pathname);
+      if (photo) {
+        return await menuPhotoResponse(env, photo[1]) || new Response("Not found.", { status: 404 });
+      }
+
       // Links people tap in emails, and Stripe's own calls: not from the website.
       if (url.pathname === "/api/stripe-webhook" && request.method === "POST") {
         return await handleStripeWebhook(request, env);
@@ -110,6 +123,8 @@ export default {
         result = await checkGiftCard(env, (await readJson(request)).code);
       } else if (request.method === "POST" && url.pathname === API.createCheckoutSession) {
         result = await createCheckoutSession(await readJson(request), env, getSiteUrl(request, env));
+      } else if (request.method === "GET" && url.pathname === API.menu) {
+        result = await publicMenu(env, url.origin);
       } else if (request.method === "GET" && url.pathname === API.drops) {
         result = await getPublicDrops(url.searchParams.get("exclude"), env);
       } else if (request.method === "POST" && url.pathname === API.subscribe) {

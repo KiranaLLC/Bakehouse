@@ -304,8 +304,7 @@ own line, "Payment processing fee", on the order page, the Stripe payment
 page, the confirmation page and on your orders page.
 
 California requires a fee like this, and what it's for, to be shown wherever
-prices are, so the order page says so under "Choose your loaves" and above the
-payment button. If you post prices anywhere else (Instagram, a market sign),
+prices are, so the order page says so under "Review & pay", next to the total. If you post prices anywhere else (Instagram, a market sign),
 add the same line there.
 
 To change it, edit `SERVICE_FEE` in `macros.js` (percent, flat amount and the
@@ -367,6 +366,32 @@ with the full new list (it replaces the old one). Discounts apply to the loaves
 and delivery, not the tip. Each discounted order appears in Stripe with a
 single-use coupon named after the code.
 
+### Menu
+
+You change the menu on the admin page's **Menu** tab:
+
+- **+ Add a loaf**: name, price, most per order, description, ingredients
+  (separated by commas; flour, water and sea salt are listed on every loaf
+  automatically), a photo, and the **Vegan** and **Limited time** tags.
+  Limited time puts a gold ribbon on the photo; you choose its words
+  ("Limited Time", "Holiday Special").
+- **Edit** changes any of those. **Photo position** moves the photo up or
+  down if the loaf looks cut off on the order page.
+- **Take off the menu** hides a loaf from the order page. It's listed under
+  **Off the menu** at the bottom, with **Put back on the menu**. Old orders
+  keep the loaf's name either way.
+- The arrows change the order loaves appear in.
+
+Changes show on the order page right away, and checkout charges the price
+on the Menu tab. Nothing needs deploying.
+
+The menu lives in the pickup database (tables `menu_items` and
+`menu_photos`, which make themselves). The first time the Menu tab is
+opened, it starts from `PRODUCTS` in `macros.js`; after that, editing
+`PRODUCTS` changes nothing (it's only used if the database can't be read).
+Photos are shrunk in the browser before uploading (about 1000px wide) and
+served by the checkout worker at `/api/menu/photo/<id>`.
+
 ### Updating the worker later
 
 If `worker/`, `macros.js` or `delivery-rules.js` change (for example new
@@ -380,7 +405,7 @@ All in `macros.js`:
 
 | What | Where |
 | --- | --- |
-| Menu items, prices (in cents), descriptions, ingredients, photos, max per order | `PRODUCTS` (and `BASE_INGREDIENTS` for what every loaf shares) |
+| Menu items, prices, descriptions, ingredients, photos, Vegan and Limited time tags, max per order | The admin page's **Menu** tab (`PRODUCTS` is only the menu it started from; `BASE_INGREDIENTS` is what every loaf shares) |
 | Delivery window, loaves per day | `DELIVERY` |
 | Delivery days, days off, extra days, notice, how far ahead customers can book | The admin page's **Calendar** tab (the values in `DELIVERY` are only where it started) |
 | Tip percentages offered, maximum tip | `TIP` |
@@ -392,8 +417,8 @@ bump the `?v=` number in `order.html` and `success.html` (it appears in the
 `importmap` and the `<script>` tag) so browsers load the new scripts instead
 of a cached copy.
 
-Product photos for the order page are in `img/menu/` (resized to load quickly
-on phones — keep new ones around 800px wide and under ~200 KB).
+Photos uploaded on the Menu tab are shrunk automatically and kept in the
+database. The menu's original photos are in `img/menu/`.
 
 ## Previewing locally
 

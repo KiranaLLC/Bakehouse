@@ -98,20 +98,20 @@ to it. Bookmark it on your phone. It has four tabs:
   days' notice and how far ahead customers can book. Changes show on the
   order page straight away; orders already booked are never moved. Turning
   delivery off for a day doesn't touch a pickup on that day.
-- **Orders**: every paid delivery order not yet delivered, grouped by
-  delivery date, with the customer's address (tap for directions), phone
-  (tap to call), email and delivery notes. Orders whose date has passed but
-  that were never marked delivered stay at the top, marked "Past date".
-- **Past**: orders already delivered or picked up, newest first, with
+  Each order shows the customer's address (tap for directions), phone (tap
+  to call), email and delivery notes. A red box at the top lists orders from
+  past dates that were never marked delivered or picked up (tap a date to
+  open it), and any order with no delivery date.
+- **Past orders**: orders already delivered or picked up, newest first, with
   totals (orders, loaves, money paid), for orders from the last 30 days.
   Search by name, email, phone or loaf.
-  Marked one delivered by mistake? Put it back on Orders from here.
+  Marked one delivered by mistake? Put it back on the calendar from here.
 
 **Invoices** you create in Stripe (e.g. for catering) appear too, marked
 "Invoice": paid ones, and sent ones not yet paid (also marked "Unpaid").
 Drafts and voided invoices don't. To put an invoice under its delivery day,
 add metadata to it in Stripe with the key `delivery_date` and a value like
-`2026-12-16`; otherwise it's listed under "No delivery date set". Each
+`2026-12-16`; otherwise it's shown in the red box at the top of the Calendar. Each
 invoice line counts as loaves in the prep view, except lines mentioning
 delivery, shipping, tips, fees or discounts.
 
@@ -208,8 +208,8 @@ next drop. A link to `order.html?pickup` opens the order page on pickup.
 - **Show list** under the calendar shows the notify list, with **Remove** and
   **Copy all emails**. Nothing is ever emailed to the list by the site.
 
-Pickup orders appear on their day in the Calendar and on the **Orders** tab
-marked *Pickup* (with **Mark picked up**).
+Pickup orders appear on their day in the Calendar, marked *Pickup* (with
+**Mark picked up**).
 
 #### One-time setup
 

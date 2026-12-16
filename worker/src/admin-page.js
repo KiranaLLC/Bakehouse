@@ -13,7 +13,11 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Admin · Kirana Bakehouse</title>
+<title>Orders · Kirana Bakehouse</title>
+<link rel="icon" href="/admin/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/admin/icon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/admin/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Kirana Orders">
 <style>
   :root {
     --cream: #f0e7c8;

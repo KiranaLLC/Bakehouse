@@ -163,7 +163,7 @@ test("the page loads without signing in, privately", async () => {
   assert.match(headers.get("Content-Type"), /text\/html/);
   assert.equal(headers.get("Cache-Control"), "no-store");
   assert.match(headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
-  assert.match(body, /<title>Admin · Kirana Bakehouse<\/title>/);
+  assert.match(body, /<title>Orders · Kirana Bakehouse<\/title>/);
 });
 
 test("orders need a signed-in session", async () => {
@@ -608,4 +608,16 @@ test("an order can move to any day, even a past one or one with nothing else on 
   assert.equal(part.deliveryDate, past);
   assert.equal(part.pastDue, true);
   assert.equal(part.fulfillment, "delivery");
+});
+
+test("the orders page has its own icon", async () => {
+  const page = await worker.fetch(new Request(`${BASE}/admin`), env);
+  const html = await page.text();
+  assert.match(html, /<link rel="icon" href="\/admin\/icon.svg"/);
+  for (const [path, type] of [["/admin/icon.svg", "image/svg+xml"], ["/admin/icon-32.png", "image/png"], ["/admin/apple-touch-icon.png", "image/png"]]) {
+    const response = await worker.fetch(new Request(`${BASE}${path}`), env);
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get("Content-Type"), type);
+    assert.ok((await response.arrayBuffer()).byteLength > 100);
+  }
 });

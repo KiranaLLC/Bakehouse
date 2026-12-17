@@ -398,6 +398,29 @@ that, editing them changes nothing (it's only used if the database can't be read
 Photos are shrunk in the browser before uploading (up to 1200px wide) and
 served by the checkout worker at `/api/menu/photo/<id>`.
 
+### Bakes
+
+The admin page's **Bakes** tab tracks each order day's loaves through
+the steps, about 3 days ahead of the order day:
+
+- Pick the order day at the top (‹ Earlier / Later ›).
+- Every loaf ordered for that day is listed in **batches of 2** (6 loaves
+  make 3 batches of 2; 5 make 2, 2, 1), with a column per step:
+  Autolyse, Ferment start (a time, or **Now**), Stretch & folds (a
+  count), 1st bulk (fridge), Shape, 2nd bulk (hours, in half hours),
+  Bake. **All batches** at the bottom ticks, starts or adds to every
+  batch at once. On a phone each batch is a card.
+- **+ Add loaves** adds loaves that didn't come through the website:
+  choose a loaf from the menu (current or past) or type a new name for a
+  test loaf, and how many. They join that loaf's batches: 5 Cheddar &
+  Jalapeño from orders plus 2 added become batches of 2, 2, 2, 1.
+  **Added by hand** lists them, with **Remove**.
+
+Progress is saved on the server, so the phone and laptop show the same
+thing. The loaf counts are kept too, so batches don't disappear once
+loaves are delivered. The tables (`bake_extras`, `bake_counts`,
+`bake_progress`) make themselves in the pickup database.
+
 ### Updating the worker later
 
 If `worker/`, `macros.js` or `delivery-rules.js` change (for example new

@@ -457,6 +457,11 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .bake-extras ul { list-style: none; margin: 0; padding: 0; }
   .bake-extras li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
   .bake-extras li:first-child { border-top: 0; }
+  .bake-extras .hint { margin: -4px 0 8px; }
+  .row-buttons { display: flex; gap: 6px; }
+  .rename-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; width: 100%; }
+  .rename-input { flex: 1 1 180px; font: inherit; font-weight: 600; padding: 8px 12px; border: 1.5px solid var(--deep-brown); border-radius: 10px; color: var(--deep-brown); }
+  .rename-input:focus { outline: none; box-shadow: 0 0 0 3px rgba(77, 26, 0, .12); }
   @media (max-width: 760px) {
     .bake-scroll { overflow: visible; background: none; border: 0; }
     .bake-table, .bake-table tbody, .bake-table tfoot, .bake-table tr { display: block; }
@@ -518,7 +523,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <script>
 (function () {
 
-  var state = { orders: [], delivered: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, settingsOpen: false, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "", menu: null, menuError: "", menuEditing: null, menuNote: "", bakes: null, bakesError: "", bakeDate: null, bakesAdding: false, bakesNote: "", loaded: false };
+  var state = { orders: [], delivered: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, settingsOpen: false, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "", menu: null, menuError: "", menuEditing: null, menuNote: "", bakes: null, bakesError: "", bakeDate: null, bakesAdding: false, bakesNote: "", bakesRenaming: null, loaded: false };
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -1541,6 +1546,55 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     return form;
   }
 
+  // One hand-added loaf: rename it (it keeps its ticks) or remove it.
+  function addedRow(extra) {
+    var remove = el("button", { type: "button", class: "pill quiet", text: "Remove" });
+    remove.addEventListener("click", function () {
+      remove.disabled = true;
+      api("POST", "bakes/loaves/" + extra.id + "/remove").then(function () {
+        state.bakes.extras = state.bakes.extras.filter(function (other) { return other.id !== extra.id; });
+        state.bakesNote = "";
+        renderBakes();
+      }).catch(function (e) {
+        if (e.message === "signed-out") return;
+        remove.disabled = false;
+        state.bakesNote = "Couldn't remove: " + e.message;
+        renderBakes();
+      });
+    });
+    if (state.bakesRenaming !== extra.id) {
+      var rename = el("button", { type: "button", class: "pill quiet", text: "Rename", onclick: function () { state.bakesRenaming = extra.id; renderBakes(); } });
+      return el("li", {}, el("span", { text: extra.quantity + "\u00a0×\u00a0" + extra.name }), el("span", { class: "row-buttons" }, rename, remove));
+    }
+    var input = el("input", { type: "text", class: "rename-input", maxlength: "60", value: extra.name, "aria-label": "New name for " + extra.name });
+    var save = el("button", { type: "submit", class: "pill go", text: "Save" });
+    var cancel = el("button", { type: "button", class: "pill quiet", text: "Cancel", onclick: function () { state.bakesRenaming = null; renderBakes(); } });
+    var form = el("form", { class: "rename-form" }, el("span", { class: "muted", text: extra.quantity + "\u00a0×" }), input, save, cancel);
+    input.addEventListener("keydown", function (event) { if (event.key === "Escape") { state.bakesRenaming = null; renderBakes(); } });
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var typed = input.value.replace(/\s+/g, " ").trim();
+      if (!typed) { input.focus(); return; }
+      // A loaf you already have keeps its usual spelling.
+      var known = {};
+      state.orders.forEach(function (order) { order.items.forEach(function (item) { known[loafKey(item.name)] = item.name; }); });
+      if (state.menu && state.menu.items) state.menu.items.forEach(function (item) { known[loafKey(item.name)] = item.name; });
+      save.disabled = true;
+      api("POST", "bakes/loaves/" + extra.id + "/rename", { name: known[loafKey(typed)] || typed }).then(function (result) {
+        state.bakesRenaming = null;
+        state.bakesNote = "Renamed to " + result.extra.name + ".";
+        return loadBakes();
+      }).catch(function (e) {
+        if (e.message === "signed-out") return;
+        save.disabled = false;
+        state.bakesNote = "Couldn't rename: " + e.message;
+        renderBakes();
+      });
+    });
+    setTimeout(function () { input.focus(); input.select(); }, 0);
+    return el("li", {}, form);
+  }
+
   function renderBakes() {
     var view = $("bakes-view");
     if (state.bakesError) {
@@ -1628,23 +1682,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     var extras = state.bakes.extras.filter(function (extra) { return extra.date === date; });
     var added = extras.length ? el("div", { class: "card bake-extras" },
       el("h3", { text: "Added by hand" }),
-      el("ul", {}, ...extras.map(function (extra) {
-        var remove = el("button", { type: "button", class: "pill quiet", text: "Remove" });
-        remove.addEventListener("click", function () {
-          remove.disabled = true;
-          api("POST", "bakes/loaves/" + extra.id + "/remove").then(function () {
-            state.bakes.extras = state.bakes.extras.filter(function (other) { return other.id !== extra.id; });
-            state.bakesNote = "";
-            renderBakes();
-          }).catch(function (e) {
-            if (e.message === "signed-out") return;
-            remove.disabled = false;
-            state.bakesNote = "Couldn't remove: " + e.message;
-            renderBakes();
-          });
-        });
-        return el("li", {}, el("span", { text: extra.quantity + "\u00a0×\u00a0" + extra.name }), remove);
-      }))) : null;
+      el("p", { class: "hint", text: "Only loaves you added can be renamed, say from “Extra” once you know the flavour." }),
+      el("ul", {}, ...extras.map(addedRow))) : null;
 
     var addButton = el("button", { type: "button", class: "pill", text: "+ Add loaves", onclick: function () { state.bakesAdding = true; state.bakeForm = null; if (!state.menu) loadMenu(); renderBakes(); } });
     view.replaceChildren(...[

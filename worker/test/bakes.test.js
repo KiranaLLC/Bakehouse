@@ -113,3 +113,28 @@ test("the admin page has a Bakes tab", () => {
   assert.match(ADMIN_PAGE, /id="tab-bakes"/);
   assert.match(ADMIN_PAGE, /id="bakes-view"/);
 });
+
+test("loaves added by hand can be renamed, and keep their progress", async () => {
+  const cookie = await signIn();
+  const { body } = await admin("POST", "/admin/api/bakes/loaves", { cookie, body: { date: DAY, name: "Extra", quantity: 2 } });
+  await admin("POST", "/admin/api/bakes/progress", { cookie, body: { date: DAY, changes: [{ loaf: "Extra", batch: 0, field: "autolyse", value: true }] } });
+  const renamed = await admin("POST", `/admin/api/bakes/loaves/${body.extra.id}/rename`, { cookie, body: { name: " Miso  Sesame " } });
+  assert.equal(renamed.status, 200);
+  assert.equal(renamed.body.extra.name, "Miso Sesame");
+  const list = (await admin("GET", "/admin/api/bakes", { cookie })).body;
+  assert.deepEqual(list.extras.map(e => e.name), ["Miso Sesame"]);
+  assert.deepEqual(list.progress.map(p => [p.loaf, p.autolyse]), [["miso sesame", true]]);
+});
+
+test("renaming needs a name, and leaves progress alone when the old name is still used", async () => {
+  const cookie = await signIn();
+  const one = (await admin("POST", "/admin/api/bakes/loaves", { cookie, body: { date: DAY, name: "Extra", quantity: 1 } })).body.extra;
+  await admin("POST", "/admin/api/bakes/loaves", { cookie, body: { date: DAY, name: "Extra", quantity: 1 } });
+  await admin("POST", "/admin/api/bakes/progress", { cookie, body: { date: DAY, changes: [{ loaf: "Extra", batch: 0, field: "shape", value: true }] } });
+  assert.equal((await admin("POST", `/admin/api/bakes/loaves/${one.id}/rename`, { cookie, body: { name: "  " } })).status, 400);
+  assert.equal((await admin("POST", "/admin/api/bakes/loaves/99999/rename", { cookie, body: { name: "Pesto" } })).status, 400);
+  await admin("POST", `/admin/api/bakes/loaves/${one.id}/rename`, { cookie, body: { name: "Pesto" } });
+  const list = (await admin("GET", "/admin/api/bakes", { cookie })).body;
+  assert.deepEqual(list.extras.map(e => e.name).sort(), ["Extra", "Pesto"]);
+  assert.deepEqual(list.progress.map(p => p.loaf), ["extra"]);
+});

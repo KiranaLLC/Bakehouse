@@ -53,6 +53,7 @@ import { productName } from "../../menu.js";
 import { bakeryTodayValue, formatDeliveryDate } from "../../delivery-rules.js";
 import { NON_LOAF_LINES, invoiceLoafItems } from "./capacity.js";
 import { ADMIN_PAGE } from "./admin-page.js";
+import { iconResponse } from "./admin-icons.js";
 import {
   DropError,
   createDrop,
@@ -103,6 +104,10 @@ export async function handleAdmin(request, env, { stripe }) {
     if (request.method === "GET" && path === "/admin") {
       return page();
     }
+
+    // The page's icon (nothing private).
+    const icon = request.method === "GET" && iconResponse(path);
+    if (icon) return icon;
 
     if (!env.ADMIN_PASSWORD) {
       return json({ error: "The orders page isn't set up yet. Run: npx wrangler secret put ADMIN_PASSWORD" }, 503);

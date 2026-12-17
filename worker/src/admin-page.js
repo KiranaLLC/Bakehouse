@@ -415,9 +415,32 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .mini:disabled { opacity: .4; cursor: default; }
   .mini.wide { white-space: nowrap; }
   .bake-actions { margin: 0 0 12px; }
-  .add-loaves .add-row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .add-loaves input { font: inherit; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; flex: 1 1 220px; }
-  .add-loaves input.qty { flex: 0 0 80px; }
+  .add-title h3 { margin: 0; font-size: 1.1rem; color: var(--deep-brown); }
+  .add-title .hint { margin: 2px 0 12px; }
+  .add-loaves .add-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .combo { position: relative; flex: 1 1 280px; }
+  .combo-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; padding: 11px 40px 11px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: white; color: var(--ink); }
+  .combo-input:focus { outline: none; border-color: var(--deep-brown); box-shadow: 0 0 0 3px rgba(77, 26, 0, .12); }
+  .combo.has-pick .combo-input { padding-left: 42px; font-weight: 700; color: var(--deep-brown); border-color: var(--good); background: #f3f8ef; }
+  .combo-input::selection { background: rgba(47, 107, 47, .18); }
+  .combo-tick { display: none; position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 50%; background: var(--good); color: white; font-size: .75rem; font-weight: 800; place-items: center; pointer-events: none; }
+  .combo.has-pick .combo-tick { display: grid; }
+  .combo-caret { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--muted); font-size: 1rem; width: 30px; height: 30px; cursor: pointer; transition: transform .15s; }
+  .combo.open .combo-caret { transform: translateY(-50%) rotate(180deg); }
+  .combo-list { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; max-height: 300px; overflow-y: auto; background: white; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 28px rgba(42, 26, 16, .16); }
+  .combo-head { padding: 10px 10px 4px; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .combo-option { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 8px; cursor: pointer; color: var(--ink); }
+  .combo-option.active { background: var(--cream); }
+  .combo-option.chosen { font-weight: 700; color: var(--deep-brown); background: #eef5e8; }
+  .combo-option.chosen.active { background: #e3eed9; }
+  .combo-option .opt-tick { color: var(--good); font-weight: 800; }
+  .combo-option.new { color: var(--terracotta); font-weight: 600; }
+  .combo-empty { padding: 10px; color: var(--muted); }
+  .qty-step { display: inline-flex; align-items: center; gap: 10px; }
+  .qty-step .qty-value { min-width: 26px; text-align: center; font-size: 1.15rem; }
+  .mini.big { min-width: 38px; height: 38px; font-size: 1rem; }
+  .add-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .add-buttons .pill.go:disabled { background: var(--line); border-color: var(--line); color: var(--muted); opacity: 1; }
   .bake-extras h3 { margin: 0 0 8px; font-size: 1rem; }
   .bake-extras ul { list-style: none; margin: 0; padding: 0; }
   .bake-extras li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
@@ -1335,28 +1358,161 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     return cell;
   }
 
+  // Add loaves: a dropdown of loaves (on the menu, then past) you can type in to
+  // search, or to name a new test loaf; then how many.
   function addLoavesForm(date) {
-    var names = {};
-    state.orders.forEach(function (order) { order.items.forEach(function (item) { names[loafKey(item.name)] = item.name; }); });
-    if (state.menu && state.menu.items) state.menu.items.forEach(function (item) { names[loafKey(item.name)] = item.name; });
-    var list = el("datalist", { id: "bake-loaf-names" }, ...Object.keys(names).map(function (key) { return names[key]; }).sort().map(function (name) { return el("option", { value: name }); }));
-    var name = el("input", { type: "text", list: "bake-loaf-names", placeholder: "Pick a loaf or type a new one", maxlength: "60", required: "required", "aria-label": "Loaf" });
-    var qty = el("input", { type: "number", min: "1", max: "50", value: "1", required: "required", "aria-label": "How many", class: "qty" });
-    var add = el("button", { type: "submit", class: "pill go", text: "Add" });
-    var cancel = el("button", { type: "button", class: "pill quiet", text: "Cancel", onclick: function () { state.bakesAdding = false; renderBakes(); } });
+    var f = state.bakeForm || (state.bakeForm = { picked: "", qty: 1 });
+    var onMenu = {}, past = {};
+    state.orders.forEach(function (order) { order.items.forEach(function (item) { onMenu[loafKey(item.name)] = item.name; }); });
+    if (state.menu && state.menu.items) state.menu.items.forEach(function (item) {
+      var key = loafKey(item.name);
+      if (item.removed) { if (!onMenu[key]) past[key] = item.name; }
+      else { onMenu[key] = item.name; delete past[key]; }
+    });
+    var known = Object.assign({}, past, onMenu);
+    function sorted(map) { return Object.keys(map).map(function (key) { return map[key]; }).sort(function (a, b) { return a.localeCompare(b); }); }
+
+    var input = el("input", { type: "text", class: "combo-input", placeholder: "Choose a loaf", maxlength: "60", autocomplete: "off",
+      role: "combobox", "aria-expanded": "false", "aria-controls": "loaf-list", "aria-label": "Loaf" });
+    input.value = f.picked;
+    var tick = el("span", { class: "combo-tick", "aria-hidden": "true", text: "✓" });
+    var caret = el("button", { type: "button", class: "combo-caret", tabindex: "-1", "aria-label": "Show loaves", text: "▾" });
+    var list = el("ul", { id: "loaf-list", class: "combo-list", role: "listbox", hidden: "hidden" });
+    var combo = el("div", { class: "combo" }, tick, input, caret, list);
+    var qtyValue = el("b", { class: "qty-value" });
+    var less = el("button", { type: "button", class: "mini big", text: "−", "aria-label": "Fewer" });
+    var more = el("button", { type: "button", class: "mini big", text: "+", "aria-label": "More" });
+    var add = el("button", { type: "submit", class: "pill go" });
+    var cancel = el("button", { type: "button", class: "pill quiet", text: "Cancel", onclick: function () { state.bakesAdding = false; state.bakeForm = null; renderBakes(); } });
     var error = el("p", { class: "error", role: "alert", hidden: "hidden" });
+    var options = [];
+    var active = -1;
+
+    function pick(name) {
+      f.picked = name;
+      input.value = name;
+      close();
+      error.hidden = true;
+      draw();
+    }
+
+    function fill() {
+      var typed = input.value.replace(/\s+/g, " ").trim();
+      // Showing the picked loaf lists everything; typing searches.
+      var query = f.picked && typed === f.picked ? "" : loafKey(typed);
+      var match = function (name) { return !query || loafKey(name).indexOf(query) !== -1; };
+      var rows = [];
+      options = [];
+      function section(title, names) {
+        names = names.filter(match);
+        if (!names.length) return;
+        rows.push(el("li", { class: "combo-head", role: "presentation", text: title }));
+        names.forEach(function (name) { rows.push(option(name, name)); });
+      }
+      function option(name, label, isNew) {
+        var chosen = f.picked && loafKey(f.picked) === loafKey(name);
+        var li = el("li", { class: "combo-option" + (chosen ? " chosen" : "") + (isNew ? " new" : ""), role: "option", "aria-selected": String(Boolean(chosen)), id: "loaf-opt-" + options.length },
+          el("span", { text: label }), chosen ? el("span", { class: "opt-tick", text: "✓" }) : null);
+        var index = options.length;
+        li.addEventListener("mousedown", function (event) { event.preventDefault(); });
+        li.addEventListener("click", function () { pick(name); });
+        li.addEventListener("mousemove", function () { if (active !== index) { active = index; mark(); } });
+        options.push({ li: li, name: name });
+        return li;
+      }
+      section("On the menu", sorted(onMenu));
+      section("Past flavours", sorted(past));
+      if (typed && !known[loafKey(typed)]) {
+        rows.push(el("li", { class: "combo-head", role: "presentation", text: "Test or new loaf" }));
+        rows.push(option(typed, "Add “" + typed + "” as a new loaf", true));
+      }
+      if (!rows.length) rows.push(el("li", { class: "combo-empty", text: state.menu ? "No loaves match." : "Loading your menu…" }));
+      list.replaceChildren(...rows);
+      var chosenIndex = options.findIndex(function (o) { return f.picked && loafKey(o.name) === loafKey(f.picked); });
+      active = query ? 0 : chosenIndex;
+      mark();
+    }
+
+    function mark() {
+      options.forEach(function (o, i) { o.li.classList.toggle("active", i === active); });
+      if (options[active]) {
+        input.setAttribute("aria-activedescendant", options[active].li.id);
+        var li = options[active].li;
+        if (li.offsetTop < list.scrollTop) list.scrollTop = li.offsetTop - 30;
+        else if (li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = li.offsetTop + li.offsetHeight - list.clientHeight;
+      } else input.removeAttribute("aria-activedescendant");
+    }
+
+    function open() {
+      if (!list.hidden) return;
+      list.hidden = false;
+      combo.classList.add("open");
+      input.setAttribute("aria-expanded", "true");
+      fill();
+    }
+    function close() {
+      list.hidden = true;
+      combo.classList.remove("open");
+      input.setAttribute("aria-expanded", "false");
+    }
+
+    function draw() {
+      combo.classList.toggle("has-pick", Boolean(f.picked) && input.value === f.picked);
+      qtyValue.textContent = String(f.qty);
+      less.disabled = f.qty <= 1;
+      more.disabled = f.qty >= 50;
+      add.disabled = !f.picked;
+      add.textContent = f.picked ? "Add " + loavesText(f.qty) + " of " + f.picked : "Choose a loaf first";
+    }
+
+    input.addEventListener("focus", function () { input.select(); open(); });
+    input.addEventListener("click", open);
+    input.addEventListener("blur", function () {
+      close();
+      // Leaving without choosing puts back the loaf that was picked.
+      input.value = f.picked;
+      draw();
+    });
+    input.addEventListener("input", function () {
+      if (loafKey(input.value) !== loafKey(f.picked)) f.picked = "";
+      open();
+      fill();
+      draw();
+    });
+    input.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        open();
+        if (!options.length) return;
+        active = event.key === "ArrowDown" ? Math.min(options.length - 1, active + 1) : Math.max(0, active - 1);
+        mark();
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        if (!list.hidden && options[active]) pick(options[active].name);
+        else if (f.picked) form.requestSubmit();
+      } else if (event.key === "Escape" && !list.hidden) {
+        event.preventDefault();
+        close();
+      }
+    });
+    caret.addEventListener("mousedown", function (event) { event.preventDefault(); });
+    caret.addEventListener("click", function () { if (list.hidden) { input.focus(); open(); } else close(); });
+    less.addEventListener("click", function () { f.qty = Math.max(1, f.qty - 1); draw(); });
+    more.addEventListener("click", function () { f.qty = Math.min(50, f.qty + 1); draw(); });
+
     var form = el("form", { class: "add-loaves" },
-      el("div", { class: "add-row" }, name, qty, add, cancel), list,
-      el("p", { class: "hint", text: "Choose from your menu, now or past, or type a new name for a test loaf. They join that loaf's batches." }),
+      el("div", { class: "add-title" }, el("h3", { text: "Add loaves" }), el("p", { class: "hint", text: "For loaves that didn't come through the website. Type to search, or to name a test loaf." })),
+      el("div", { class: "add-row" }, combo, el("div", { class: "qty-step" }, less, qtyValue, more)),
+      el("div", { class: "add-buttons" }, cancel, add),
       error);
     form.addEventListener("submit", function (event) {
       event.preventDefault();
+      if (!f.picked) return;
       add.disabled = true;
-      // A name you already have keeps its spelling, whatever case it's typed in.
-      var typed = name.value.replace(/\s+/g, " ").trim();
-      api("POST", "bakes/loaves", { date: date, name: names[loafKey(typed)] || typed, quantity: Number(qty.value) }).then(function (result) {
+      api("POST", "bakes/loaves", { date: date, name: known[loafKey(f.picked)] || f.picked, quantity: f.qty }).then(function (result) {
         state.bakes.extras.push(result.extra);
         state.bakesAdding = false;
+        state.bakeForm = null;
         state.bakesNote = "Added " + loavesText(result.extra.quantity) + " of " + result.extra.name + ".";
         renderBakes();
       }).catch(function (e) {
@@ -1366,7 +1522,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
         error.textContent = e.message;
       });
     });
-    setTimeout(function () { name.focus(); }, 0);
+    draw();
+    if (!f.picked) setTimeout(function () { input.focus(); }, 0);
     return form;
   }
 
@@ -1400,7 +1557,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       if (d === date) option.selected = true;
       return option;
     }));
-    picker.addEventListener("change", function () { state.bakeDate = picker.value; state.bakesAdding = false; state.bakesNote = ""; renderBakes(); });
+    picker.addEventListener("change", function () { state.bakeDate = picker.value; state.bakesAdding = false; state.bakeForm = null; state.bakesNote = ""; renderBakes(); });
     var earlier = el("button", { type: "button", class: "pill quiet", text: "‹ Earlier", onclick: function () { state.bakeDate = dates[at - 1]; state.bakesNote = ""; renderBakes(); } });
     earlier.disabled = at <= 0;
     var later = el("button", { type: "button", class: "pill quiet", text: "Later ›", onclick: function () { state.bakeDate = dates[at + 1]; state.bakesNote = ""; renderBakes(); } });
@@ -1456,7 +1613,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
         return el("li", {}, el("span", { text: extra.quantity + "\u00a0×\u00a0" + extra.name }), remove);
       }))) : null;
 
-    var addButton = el("button", { type: "button", class: "pill", text: "+ Add loaves", onclick: function () { state.bakesAdding = true; if (!state.menu) loadMenu(); renderBakes(); } });
+    var addButton = el("button", { type: "button", class: "pill", text: "+ Add loaves", onclick: function () { state.bakesAdding = true; state.bakeForm = null; if (!state.menu) loadMenu(); renderBakes(); } });
     view.replaceChildren(...[
       head,
       state.bakesNote ? el("p", { class: "hint note", role: "status", text: state.bakesNote }) : null,
@@ -1473,6 +1630,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     return api("GET", "menu").then(function (data) {
       state.menu = data;
       if (state.tab === "menu") renderMenu();
+      if (state.tab === "bakes" && state.bakesAdding) renderBakes();
     }).catch(function (error) {
       if (error.message === "signed-out") return;
       state.menuError = error.message;

@@ -614,7 +614,7 @@ test("the orders page has its own icon", async () => {
   const page = await worker.fetch(new Request(`${BASE}/admin`), env);
   const html = await page.text();
   assert.match(html, /<link rel="icon" href="\/admin\/icon.svg"/);
-  for (const [path, type] of [["/admin/icon.svg", "image/svg+xml"], ["/admin/icon-32.png", "image/png"], ["/admin/apple-touch-icon.png", "image/png"]]) {
+  for (const [path, type] of [["/admin/icon.svg", "image/svg+xml"], ["/admin/icon-32.png", "image/png"], ["/admin/apple-touch-icon.png", "image/png"], ["/favicon.ico", "image/png"], ["/apple-touch-icon.png", "image/png"]]) {
     const response = await worker.fetch(new Request(`${BASE}${path}`), env);
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get("Content-Type"), type);

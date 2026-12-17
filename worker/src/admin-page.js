@@ -415,9 +415,24 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .mini:disabled { opacity: .4; cursor: default; }
   .mini.wide { white-space: nowrap; }
   .bake-actions { margin: 0 0 12px; }
-  .add-loaves .add-row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .add-loaves input { font: inherit; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; flex: 1 1 220px; }
-  .add-loaves input.qty { flex: 0 0 80px; }
+  .add-title h3 { margin: 0; font-size: 1.1rem; color: var(--deep-brown); }
+  .add-title .hint { margin: 2px 0 12px; }
+  .loaf-search { width: 100%; box-sizing: border-box; font: inherit; padding: 11px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: white; color: var(--ink); }
+  .loaf-search:focus { outline: none; border-color: var(--deep-brown); box-shadow: 0 0 0 3px rgba(77, 26, 0, .12); }
+  .loaf-groups { max-height: 340px; overflow-y: auto; margin: 6px 0 0; padding-right: 4px; }
+  .loaf-group h4 { margin: 14px 0 8px; font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .loaf-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .loaf-chip { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: .92rem; font-weight: 600; padding: 8px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: white; color: var(--deep-brown); cursor: pointer; transition: background .12s, border-color .12s; }
+  .loaf-chip:hover { border-color: var(--deep-brown); }
+  .loaf-chip.new { border-style: dashed; border-color: var(--terracotta); color: var(--terracotta); }
+  .loaf-chip.picked { background: var(--deep-brown); border-color: var(--deep-brown); color: white; border-style: solid; box-shadow: 0 2px 6px rgba(77, 26, 0, .25); }
+  .loaf-chip .check { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: white; color: var(--deep-brown); font-size: .7rem; font-weight: 800; }
+  .add-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .qty-step { display: inline-flex; align-items: center; gap: 10px; }
+  .qty-step .qty-value { min-width: 26px; text-align: center; font-size: 1.15rem; }
+  .mini.big { min-width: 36px; height: 36px; font-size: 1rem; }
+  .add-buttons { display: flex; gap: 8px; margin-left: auto; }
+  .add-buttons .pill.go:disabled { background: var(--line); border-color: var(--line); color: var(--muted); opacity: 1; }
   .bake-extras h3 { margin: 0 0 8px; font-size: 1rem; }
   .bake-extras ul { list-style: none; margin: 0; padding: 0; }
   .bake-extras li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
@@ -1335,28 +1350,93 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     return cell;
   }
 
+  // Add loaves: tap a loaf (on the menu, past, or from orders) or type a new name, then how many.
   function addLoavesForm(date) {
-    var names = {};
-    state.orders.forEach(function (order) { order.items.forEach(function (item) { names[loafKey(item.name)] = item.name; }); });
-    if (state.menu && state.menu.items) state.menu.items.forEach(function (item) { names[loafKey(item.name)] = item.name; });
-    var list = el("datalist", { id: "bake-loaf-names" }, ...Object.keys(names).map(function (key) { return names[key]; }).sort().map(function (name) { return el("option", { value: name }); }));
-    var name = el("input", { type: "text", list: "bake-loaf-names", placeholder: "Pick a loaf or type a new one", maxlength: "60", required: "required", "aria-label": "Loaf" });
-    var qty = el("input", { type: "number", min: "1", max: "50", value: "1", required: "required", "aria-label": "How many", class: "qty" });
-    var add = el("button", { type: "submit", class: "pill go", text: "Add" });
-    var cancel = el("button", { type: "button", class: "pill quiet", text: "Cancel", onclick: function () { state.bakesAdding = false; renderBakes(); } });
+    var f = state.bakeForm || (state.bakeForm = { query: "", picked: "", qty: 1 });
+    var onMenu = {}, past = {};
+    state.orders.forEach(function (order) { order.items.forEach(function (item) { onMenu[loafKey(item.name)] = item.name; }); });
+    if (state.menu && state.menu.items) state.menu.items.forEach(function (item) {
+      var key = loafKey(item.name);
+      if (item.removed) { if (!onMenu[key]) past[key] = item.name; }
+      else { onMenu[key] = item.name; delete past[key]; }
+    });
+    var known = Object.assign({}, past, onMenu);
+
+    var search = el("input", { type: "search", class: "loaf-search", placeholder: "Search, or type a new loaf's name", maxlength: "60", "aria-label": "Search loaves", autocomplete: "off" });
+    search.value = f.query;
+    var groups = el("div", { class: "loaf-groups" });
+    var qtyValue = el("b", { class: "qty-value" });
+    var less = el("button", { type: "button", class: "mini big", text: "−", "aria-label": "Fewer" });
+    var more = el("button", { type: "button", class: "mini big", text: "+", "aria-label": "More" });
+    var add = el("button", { type: "submit", class: "pill go" });
+    var cancel = el("button", { type: "button", class: "pill quiet", text: "Cancel", onclick: function () { state.bakesAdding = false; state.bakeForm = null; renderBakes(); } });
     var error = el("p", { class: "error", role: "alert", hidden: "hidden" });
+
+    function chip(name, isNew) {
+      var picked = f.picked && loafKey(f.picked) === loafKey(name);
+      var button = el("button", { type: "button", class: "loaf-chip" + (picked ? " picked" : "") + (isNew ? " new" : ""), "aria-pressed": String(Boolean(picked)) },
+        picked ? el("span", { class: "check", "aria-hidden": "true", text: "✓" }) : null,
+        isNew ? el("span", { text: "New loaf: " }) : null,
+        el("span", { class: "chip-name", text: name }));
+      button.addEventListener("click", function () { f.picked = picked ? "" : name; error.hidden = true; draw(); });
+      return button;
+    }
+
+    function group(title, map, query) {
+      var names = Object.keys(map).map(function (key) { return map[key]; })
+        .filter(function (name) { return !query || loafKey(name).indexOf(query) !== -1; })
+        .sort(function (a, b) { return a.localeCompare(b); });
+      if (!names.length) return null;
+      return el("div", { class: "loaf-group" }, el("h4", { text: title }), el("div", { class: "loaf-chips" }, ...names.map(function (name) { return chip(name, false); })));
+    }
+
+    function draw() {
+      var typed = f.query.replace(/\s+/g, " ").trim();
+      var query = loafKey(typed);
+      // A typed name that isn't a loaf yet can be added as a new one.
+      var fresh = typed && !known[query] ? el("div", { class: "loaf-group" }, el("h4", { text: "Test or new loaf" }), el("div", { class: "loaf-chips" }, chip(typed, true))) : null;
+      var parts = [group("On the menu", onMenu, query), group("Past flavours", past, query), fresh].filter(Boolean);
+      if (!state.menu) parts.push(el("p", { class: "hint", text: "Loading your menu…" }));
+      groups.replaceChildren(...parts);
+      qtyValue.textContent = String(f.qty);
+      less.disabled = f.qty <= 1;
+      more.disabled = f.qty >= 50;
+      add.disabled = !f.picked;
+      add.textContent = f.picked ? "Add " + loavesText(f.qty) + " of " + f.picked : "Pick a loaf";
+    }
+
+    search.addEventListener("input", function () {
+      f.query = search.value;
+      // A loaf the search hides is no longer picked.
+      var query = loafKey(f.query);
+      if (f.picked && loafKey(f.picked).indexOf(query) === -1) f.picked = "";
+      draw();
+    });
+    search.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      // Enter picks the only match, or the typed name.
+      var first = groups.querySelector(".loaf-chip");
+      if (first && groups.querySelectorAll(".loaf-chip").length === 1) first.click();
+    });
+    less.addEventListener("click", function () { f.qty = Math.max(1, f.qty - 1); draw(); });
+    more.addEventListener("click", function () { f.qty = Math.min(50, f.qty + 1); draw(); });
+
     var form = el("form", { class: "add-loaves" },
-      el("div", { class: "add-row" }, name, qty, add, cancel), list,
-      el("p", { class: "hint", text: "Choose from your menu, now or past, or type a new name for a test loaf. They join that loaf's batches." }),
+      el("div", { class: "add-title" }, el("h3", { text: "Add loaves" }), el("p", { class: "hint", text: "For loaves that didn't come through the website. They join that loaf's batches." })),
+      search, groups,
+      el("div", { class: "add-foot" },
+        el("div", { class: "qty-step" }, el("span", { class: "muted", text: "How many" }), less, qtyValue, more),
+        el("div", { class: "add-buttons" }, cancel, add)),
       error);
     form.addEventListener("submit", function (event) {
       event.preventDefault();
+      if (!f.picked) return;
       add.disabled = true;
-      // A name you already have keeps its spelling, whatever case it's typed in.
-      var typed = name.value.replace(/\s+/g, " ").trim();
-      api("POST", "bakes/loaves", { date: date, name: names[loafKey(typed)] || typed, quantity: Number(qty.value) }).then(function (result) {
+      api("POST", "bakes/loaves", { date: date, name: known[loafKey(f.picked)] || f.picked, quantity: f.qty }).then(function (result) {
         state.bakes.extras.push(result.extra);
         state.bakesAdding = false;
+        state.bakeForm = null;
         state.bakesNote = "Added " + loavesText(result.extra.quantity) + " of " + result.extra.name + ".";
         renderBakes();
       }).catch(function (e) {
@@ -1366,7 +1446,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
         error.textContent = e.message;
       });
     });
-    setTimeout(function () { name.focus(); }, 0);
+    draw();
+    if (!f.picked) setTimeout(function () { search.focus(); }, 0);
     return form;
   }
 
@@ -1400,7 +1481,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       if (d === date) option.selected = true;
       return option;
     }));
-    picker.addEventListener("change", function () { state.bakeDate = picker.value; state.bakesAdding = false; state.bakesNote = ""; renderBakes(); });
+    picker.addEventListener("change", function () { state.bakeDate = picker.value; state.bakesAdding = false; state.bakeForm = null; state.bakesNote = ""; renderBakes(); });
     var earlier = el("button", { type: "button", class: "pill quiet", text: "‹ Earlier", onclick: function () { state.bakeDate = dates[at - 1]; state.bakesNote = ""; renderBakes(); } });
     earlier.disabled = at <= 0;
     var later = el("button", { type: "button", class: "pill quiet", text: "Later ›", onclick: function () { state.bakeDate = dates[at + 1]; state.bakesNote = ""; renderBakes(); } });
@@ -1456,7 +1537,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
         return el("li", {}, el("span", { text: extra.quantity + "\u00a0×\u00a0" + extra.name }), remove);
       }))) : null;
 
-    var addButton = el("button", { type: "button", class: "pill", text: "+ Add loaves", onclick: function () { state.bakesAdding = true; if (!state.menu) loadMenu(); renderBakes(); } });
+    var addButton = el("button", { type: "button", class: "pill", text: "+ Add loaves", onclick: function () { state.bakesAdding = true; state.bakeForm = null; if (!state.menu) loadMenu(); renderBakes(); } });
     view.replaceChildren(...[
       head,
       state.bakesNote ? el("p", { class: "hint note", role: "status", text: state.bakesNote }) : null,
@@ -1473,6 +1554,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     return api("GET", "menu").then(function (data) {
       state.menu = data;
       if (state.tab === "menu") renderMenu();
+      if (state.tab === "bakes" && state.bakesAdding) renderBakes();
     }).catch(function (error) {
       if (error.message === "signed-out") return;
       state.menuError = error.message;

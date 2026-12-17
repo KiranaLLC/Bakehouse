@@ -613,10 +613,9 @@ test("an order can move to any day, even a past one or one with nothing else on 
 test("the orders page has its own icon", async () => {
   const page = await worker.fetch(new Request(`${BASE}/admin`), env);
   const html = await page.text();
-  assert.match(html, /<link rel="icon" href="data:image\/svg\+xml,%3Csvg/);
-  assert.match(html, /<link rel="icon" href="data:image\/png;base64,iVBOR/);
-  assert.match(html, /<link rel="apple-touch-icon" href="data:image\/png;base64,iVBOR/);
-  for (const [path, type] of [["/admin/icon.svg", "image/svg+xml"], ["/admin/icon-32.png", "image/png"], ["/admin/apple-touch-icon.png", "image/png"], ["/favicon.ico", "image/png"], ["/apple-touch-icon.png", "image/png"]]) {
+  assert.match(html, /<link rel="icon" href="\/icons\/orders.svg"/);
+  assert.match(html, /<link rel="apple-touch-icon" href="\/icons\/apple-touch-icon.png"/);
+  for (const [path, type] of [["/admin/icon.svg", "image/svg+xml"], ["/admin/icon-32.png", "image/png"], ["/admin/apple-touch-icon.png", "image/png"], ["/favicon.ico", "image/png"], ["/apple-touch-icon.png", "image/png"], ["/icons/orders.svg", "image/svg+xml"], ["/icons/orders-32.png", "image/png"], ["/icons/apple-touch-icon.png", "image/png"]]) {
     const response = await worker.fetch(new Request(`${BASE}${path}`), env);
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get("Content-Type"), type);

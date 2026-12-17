@@ -7,6 +7,10 @@
   backticks and dollar-brace.
 */
 
+// The icon is in the page itself: Cloudflare Access answers the browser's
+// separate icon requests with its sign-in page, so a linked icon never shows.
+import { ICON_32_PNG, ICON_SVG, TOUCH_ICON_PNG } from "./admin-icons.js";
+
 export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -14,9 +18,9 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Orders · Kirana Bakehouse</title>
-<link rel="icon" href="/admin/icon.svg" type="image/svg+xml">
-<link rel="icon" href="/admin/icon-32.png" type="image/png" sizes="32x32">
-<link rel="apple-touch-icon" href="/admin/apple-touch-icon.png">
+<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(ICON_SVG)}" type="image/svg+xml">
+<link rel="icon" href="data:image/png;base64,${ICON_32_PNG}" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="data:image/png;base64,${TOUCH_ICON_PNG}">
 <meta name="apple-mobile-web-app-title" content="Kirana Orders">
 <style>
   :root {
@@ -394,8 +398,20 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   /* Bakes */
   .bake-head h2 { margin: 12px 0 2px; }
   .bake-head .muted { margin: 0; }
-  .bake-pick { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .bake-pick select { font: inherit; font-weight: 600; padding: 7px 10px; border: 1.5px solid var(--line); border-radius: 10px; background: white; color: var(--ink); }
+  .bake-pick { display: flex; gap: 8px; align-items: center; }
+  .date-strip { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; flex: 1; padding: 2px; }
+  .date-strip::-webkit-scrollbar { display: none; }
+  .date-chip { flex: 0 0 auto; scroll-snap-align: start; display: grid; justify-items: center; gap: 1px; min-width: 92px; padding: 8px 12px; font: inherit; border: 1.5px solid var(--line); border-radius: 12px; background: white; color: var(--deep-brown); cursor: pointer; }
+  .date-chip:hover { border-color: var(--deep-brown); }
+  .date-chip .dc-day { font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .date-chip .dc-date { font-size: 1rem; }
+  .date-chip .dc-count { font-size: .78rem; color: var(--muted); }
+  .date-chip.past { opacity: .7; }
+  .date-chip.on { background: var(--deep-brown); border-color: var(--deep-brown); color: white; opacity: 1; box-shadow: 0 2px 6px rgba(77, 26, 0, .25); }
+  .date-chip.on .dc-day, .date-chip.on .dc-count { color: #f2dfc0; }
+  .strip-arrow { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid var(--line); background: white; color: var(--deep-brown); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+  .strip-arrow:disabled { opacity: .35; cursor: default; }
+  .strip-arrow[hidden] { display: none; }
   .bake-scroll { overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
   .bake-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
   .bake-table th, .bake-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; white-space: nowrap; }
@@ -457,6 +473,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     .bake-table td::before { content: attr(data-label); font-weight: 600; color: var(--muted); }
     .bake-table th.loaf { display: block; }
     .bake-table .mini { min-width: 40px; height: 40px; }
+    .date-chip { min-width: 74px; padding: 7px 8px; }
   }
 </style>
 </head>
@@ -1186,6 +1203,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     { field: "bake", label: "Bake", kind: "flag" }
   ];
   var bakeQueue = Promise.resolve();
+  var stripWatch = null;
 
   function loafKey(name) {
     return String(name || "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -1547,24 +1565,43 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     }
     var date = state.bakeDate;
     if (dates.indexOf(date) === -1) { dates.push(date); dates.sort(); }
-    var at = dates.indexOf(date);
     var rows = bakeBatches(date);
     var loaves = rows.reduce(function (total, row) { return total + row.quantity; }, 0);
     var baked = rows.filter(function (row) { return progressOf(date, row).bake; }).length;
 
-    var picker = el("select", { "aria-label": "Order day" }, ...dates.map(function (d) {
-      var option = el("option", { value: d, text: shortDate(d) + (d === today() ? " (today)" : "") });
-      if (d === date) option.selected = true;
-      return option;
+    // Every day as a button; the arrows scroll when there are more than fit.
+    function go(d) { state.bakeDate = d; state.bakesAdding = false; state.bakeForm = null; state.bakesNote = ""; renderBakes(); }
+    var strip = el("div", { class: "date-strip", role: "tablist", "aria-label": "Order days" }, ...dates.map(function (d) {
+      var count = bakeBatches(d).reduce(function (total, row) { return total + row.quantity; }, 0);
+      var parts = shortDate(d).split(", ");
+      var chip = el("button", { type: "button", role: "tab", class: "date-chip" + (d === date ? " on" : "") + (d < today() ? " past" : ""), "aria-selected": String(d === date) },
+        el("span", { class: "dc-day", text: d === today() ? "Today" : parts[0] }),
+        el("b", { class: "dc-date", text: parts[1] }),
+        el("span", { class: "dc-count", text: count ? loavesText(count) : "No loaves" }));
+      chip.addEventListener("click", function () { go(d); });
+      return chip;
     }));
-    picker.addEventListener("change", function () { state.bakeDate = picker.value; state.bakesAdding = false; state.bakeForm = null; state.bakesNote = ""; renderBakes(); });
-    var earlier = el("button", { type: "button", class: "pill quiet", text: "‹ Earlier", onclick: function () { state.bakeDate = dates[at - 1]; state.bakesNote = ""; renderBakes(); } });
-    earlier.disabled = at <= 0;
-    var later = el("button", { type: "button", class: "pill quiet", text: "Later ›", onclick: function () { state.bakeDate = dates[at + 1]; state.bakesNote = ""; renderBakes(); } });
-    later.disabled = at >= dates.length - 1;
+    var back = el("button", { type: "button", class: "strip-arrow", "aria-label": "Earlier days", text: "‹" });
+    var next = el("button", { type: "button", class: "strip-arrow", "aria-label": "Later days", text: "›" });
+    function arrows() {
+      var overflow = strip.scrollWidth > strip.clientWidth + 2;
+      back.hidden = next.hidden = !overflow;
+      back.disabled = strip.scrollLeft <= 2;
+      next.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2;
+    }
+    back.addEventListener("click", function () { strip.scrollBy({ left: -strip.clientWidth * 0.8, behavior: "smooth" }); });
+    next.addEventListener("click", function () { strip.scrollBy({ left: strip.clientWidth * 0.8, behavior: "smooth" }); });
+    strip.addEventListener("scroll", arrows);
+    setTimeout(function () {
+      var on = strip.querySelector(".date-chip.on");
+      if (on) strip.scrollLeft = Math.max(0, on.offsetLeft - strip.offsetLeft - 8);
+      arrows();
+    }, 0);
+    if (stripWatch) stripWatch.disconnect();
+    if (window.ResizeObserver) { stripWatch = new ResizeObserver(arrows); stripWatch.observe(strip); }
 
     var head = el("div", { class: "card bake-head" },
-      el("div", { class: "bake-pick" }, earlier, picker, later),
+      el("div", { class: "bake-pick" }, back, strip, next),
       el("h2", { text: longDate(date) }),
       el("p", { class: "muted", text: rows.length
         ? loavesText(loaves) + " · " + plural(rows.length, "batch").replace("batchs", "batches") + " · " + baked + " of " + rows.length + " baked · Start by " + shortDate(addDays(date, -3))

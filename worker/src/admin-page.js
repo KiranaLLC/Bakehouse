@@ -391,6 +391,50 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     .menu-editor { grid-template-columns: 1fr; }
     .menu-editor-side { position: static; }
   }
+  /* Bakes */
+  .bake-head h2 { margin: 12px 0 2px; }
+  .bake-head .muted { margin: 0; }
+  .bake-pick { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .bake-pick select { font: inherit; font-weight: 600; padding: 7px 10px; border: 1.5px solid var(--line); border-radius: 10px; background: white; color: var(--ink); }
+  .bake-scroll { overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
+  .bake-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  .bake-table th, .bake-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; white-space: nowrap; }
+  .bake-table thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; background: white; }
+  .bake-table th.loaf, .bake-table thead th:first-child { text-align: left; white-space: normal; min-width: 150px; }
+  .bake-table th.loaf span { display: block; font-weight: 700; color: var(--deep-brown); }
+  .bake-table th.loaf small { color: var(--muted); font-weight: 400; }
+  .bake-table tbody tr.first:not(:first-child) th, .bake-table tbody tr.first:not(:first-child) td { border-top: 2px solid var(--line); }
+  .bake-table tbody tr.done { background: #eef5e8; }
+  .bake-table tfoot th, .bake-table tfoot td { background: white; border-bottom: 0; }
+  .bake-table .qty-cell b { font-size: 1.05rem; }
+  .bake-table .tick input { width: 22px; height: 22px; accent-color: var(--good); cursor: pointer; }
+  .bake-table input[type=time] { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: white; }
+  .time-row, .counter { display: inline-flex; gap: 6px; align-items: center; }
+  .counter b { min-width: 34px; display: inline-block; }
+  .mini { font: inherit; font-size: .85rem; font-weight: 700; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 8px; border: 1.5px solid var(--line); background: white; color: var(--deep-brown); cursor: pointer; }
+  .mini:disabled { opacity: .4; cursor: default; }
+  .mini.wide { white-space: nowrap; }
+  .bake-actions { margin: 0 0 12px; }
+  .add-loaves .add-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .add-loaves input { font: inherit; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; flex: 1 1 220px; }
+  .add-loaves input.qty { flex: 0 0 80px; }
+  .bake-extras h3 { margin: 0 0 8px; font-size: 1rem; }
+  .bake-extras ul { list-style: none; margin: 0; padding: 0; }
+  .bake-extras li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .bake-extras li:first-child { border-top: 0; }
+  @media (max-width: 760px) {
+    .bake-scroll { overflow: visible; background: none; border: 0; }
+    .bake-table, .bake-table tbody, .bake-table tfoot, .bake-table tr { display: block; }
+    .bake-table thead { display: none; }
+    .bake-table tr { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; padding: 6px 12px; }
+    .bake-table tbody tr.done { background: #eef5e8; }
+    .bake-table tbody tr.first:not(:first-child) th, .bake-table tbody tr.first:not(:first-child) td { border-top: 0; }
+    .bake-table th, .bake-table td { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; text-align: left; border-bottom: 1px solid var(--line); }
+    .bake-table tr > :last-child { border-bottom: 0; }
+    .bake-table td::before { content: attr(data-label); font-weight: 600; color: var(--muted); }
+    .bake-table th.loaf { display: block; }
+    .bake-table .mini { min-width: 40px; height: 40px; }
+  }
 </style>
 </head>
 <body>
@@ -403,6 +447,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   </div>
   <nav id="tabs" class="tabs" role="tablist" aria-label="Sections" hidden>
     <button id="tab-calendar" type="button" role="tab" aria-selected="true">Calendar</button>
+    <button id="tab-bakes" type="button" role="tab" aria-selected="false">Bakes</button>
     <button id="tab-past" type="button" role="tab" aria-selected="false">Past orders</button>
     <span class="sep" aria-hidden="true"></span>
     <button id="tab-menu" type="button" role="tab" aria-selected="false">Menu</button>
@@ -424,6 +469,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     <p id="summary" class="summary"></p>
     <p id="load-error" class="error" role="alert" hidden></p>
     <section id="calendar-view"></section>
+    <section id="bakes-view" hidden></section>
     <section id="past-view" hidden></section>
     <section id="gifts-view" hidden></section>
     <section id="menu-view" hidden></section>
@@ -436,7 +482,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <script>
 (function () {
 
-  var state = { orders: [], delivered: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, settingsOpen: false, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "", menu: null, menuError: "", menuEditing: null, menuNote: "" };
+  var state = { orders: [], delivered: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, settingsOpen: false, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "", menu: null, menuError: "", menuEditing: null, menuNote: "", bakes: null, bakesError: "", bakeDate: null, bakesAdding: false, bakesNote: "", loaded: false };
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -555,6 +601,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     return Promise.all([api("GET", "orders"), drops, schedule]).then(function (results) {
       var data = results[0];
       state.orders = data.orders;
+      state.loaded = true;
       state.today = data.today;
       state.delivered = {};
       $("loading").hidden = true;
@@ -581,11 +628,12 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     if (state.past) loadPast();
     if (state.gifts) loadGifts();
     if (state.menu) loadMenu();
+    if (state.bakes) loadBakes();
   });
 
   /* ---------- Tabs ---------- */
 
-  var TABS = ["calendar", "past", "gifts", "menu"];
+  var TABS = ["calendar", "bakes", "past", "gifts", "menu"];
 
   function selectTab(tab) {
     state.tab = tab;
@@ -606,6 +654,10 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   $("tab-menu").addEventListener("click", function () {
     selectTab("menu");
     if (!state.menu) loadMenu();
+  });
+  $("tab-bakes").addEventListener("click", function () {
+    selectTab("bakes");
+    if (!state.bakes) loadBakes();
   });
   $("tab-past").addEventListener("click", function () {
     selectTab("past");
@@ -639,7 +691,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 
   function render() {
     // The calendar lays the month and the day side by side, so it uses more of a wide screen.
-    document.body.classList.toggle("wide", state.tab === "calendar");
+    document.body.classList.toggle("wide", state.tab === "calendar" || state.tab === "bakes");
     var open = openOrders();
     $("summary").textContent = open.length && state.tab === "calendar"
       ? plural(open.length, "order") + " to deliver · " + plural(loafCount(open), "loaf").replace("loafs", "loaves")
@@ -647,6 +699,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     if (state.tab === "past") renderPast();
     else if (state.tab === "gifts") renderGifts();
     else if (state.tab === "menu") renderMenu();
+    else if (state.tab === "bakes") renderBakes();
     else renderCalendar();
   }
 
@@ -1093,6 +1146,324 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       el("div", { class: "part-buttons" }, button)
     );
     return el("div", {}, details, el("p", { id: "gift-done-note", class: "issue-done", role: "status", hidden: "hidden" }));
+  }
+
+  /* ---------- Bakes ---------- */
+
+  // Each order day's loaves in batches of 2, with a column per step.
+  // Work starts about 3 days before, but it's all kept on the order day.
+
+  var BAKE_STEPS = [
+    { field: "autolyse", label: "Autolyse", kind: "flag" },
+    { field: "ferment", label: "Ferment start", kind: "time" },
+    { field: "folds", label: "Stretch & folds", kind: "count", step: 1, max: 50 },
+    { field: "bulk1", label: "1st bulk (fridge)", kind: "flag" },
+    { field: "shape", label: "Shape", kind: "flag" },
+    { field: "bulk2", label: "2nd bulk (hours)", kind: "count", step: 0.5, max: 72 },
+    { field: "bake", label: "Bake", kind: "flag" }
+  ];
+  var bakeQueue = Promise.resolve();
+
+  function loafKey(name) {
+    return String(name || "").replace(/\s+/g, " ").trim().toLowerCase();
+  }
+
+  function loadBakes() {
+    state.bakesError = "";
+    return api("GET", "bakes").then(function (data) {
+      state.bakes = data;
+      if (state.tab === "bakes") renderBakes();
+    }).catch(function (error) {
+      if (error.message === "signed-out") return;
+      state.bakesError = error.message;
+      if (state.tab === "bakes") renderBakes();
+    });
+  }
+
+  // Loaves ordered for a day, by loaf: { key: { name, quantity } }.
+  function orderedOn(date) {
+    var totals = {};
+    state.orders.forEach(function (order) {
+      if (order.deliveryDate !== date) return;
+      order.items.forEach(function (item) {
+        var key = loafKey(item.name);
+        if (!totals[key]) totals[key] = { name: item.name, quantity: 0 };
+        totals[key].quantity += item.quantity;
+      });
+    });
+    return totals;
+  }
+
+  // From the order day on, delivered orders drop off the list, so
+  // keep the most that was counted; before then, the orders as they are.
+  function countedOn(date) {
+    var live = orderedOn(date);
+    var saved = {};
+    state.bakes.counts.forEach(function (count) {
+      if (count.date === date) saved[count.loaf] = { name: count.name, quantity: count.quantity };
+    });
+    var totals = {};
+    if (date > today()) totals = live;
+    else {
+      Object.keys(saved).concat(Object.keys(live)).forEach(function (key) {
+        var a = saved[key] ? saved[key].quantity : 0;
+        var b = live[key] ? live[key].quantity : 0;
+        totals[key] = { name: (live[key] || saved[key]).name, quantity: Math.max(a, b) };
+      });
+    }
+    var same = Object.keys(totals).length === Object.keys(saved).length && Object.keys(totals).every(function (key) {
+      return saved[key] && saved[key].quantity === totals[key].quantity;
+    });
+    if (!same && state.loaded) {
+      var counts = Object.keys(totals).map(function (key) { return { name: totals[key].name, quantity: totals[key].quantity }; });
+      state.bakes.counts = state.bakes.counts.filter(function (count) { return count.date !== date; }).concat(Object.keys(totals).map(function (key) {
+        return { date: date, loaf: key, name: totals[key].name, quantity: totals[key].quantity };
+      }));
+      bakeQueue = bakeQueue.then(function () { return api("POST", "bakes/counts", { date: date, counts: counts }); }).catch(function () {});
+    }
+    return totals;
+  }
+
+  // Order days to show: from 3 days ago on, with orders or added loaves.
+  function bakeDates() {
+    var from = addDays(today(), -3);
+    var seen = {};
+    state.orders.forEach(function (order) { if (order.deliveryDate) seen[order.deliveryDate] = true; });
+    state.bakes.extras.forEach(function (extra) { seen[extra.date] = true; });
+    state.bakes.counts.forEach(function (count) { seen[count.date] = true; });
+    return Object.keys(seen).filter(function (date) { return date >= from; }).sort();
+  }
+
+  // Every loaf for the day, split into batches of 2 (6 → 2, 2, 2; 5 → 2, 2, 1).
+  function bakeBatches(date) {
+    var loaves = countedOn(date);
+    state.bakes.extras.forEach(function (extra) {
+      if (extra.date !== date) return;
+      var key = loafKey(extra.name);
+      if (!loaves[key]) loaves[key] = { name: extra.name, quantity: 0 };
+      loaves[key].quantity += extra.quantity;
+    });
+    var keys = Object.keys(loaves).filter(function (key) { return loaves[key].quantity > 0; });
+    keys.sort(function (a, b) { return loaves[b].quantity - loaves[a].quantity || loaves[a].name.localeCompare(loaves[b].name); });
+    var rows = [];
+    keys.forEach(function (key) {
+      var total = loaves[key].quantity;
+      var count = Math.ceil(total / 2);
+      for (var i = 0; i < count; i++) {
+        rows.push({ key: key, name: loaves[key].name, batch: i, of: count, quantity: Math.min(2, total - i * 2) });
+      }
+    });
+    return rows;
+  }
+
+  function progressOf(date, row) {
+    var found = state.bakes.progress.find(function (p) { return p.date === date && p.loaf === row.key && p.batch === row.batch; });
+    if (!found) {
+      found = { date: date, loaf: row.key, batch: row.batch, autolyse: false, ferment: "", folds: 0, bulk1: false, shape: false, bulk2: 0, bake: false };
+      state.bakes.progress.push(found);
+    }
+    return found;
+  }
+
+  // Sets steps right away on the page, then saves them in order.
+  function saveSteps(date, changes) {
+    changes.forEach(function (change) { progressOf(date, change.row)[change.field] = change.value; });
+    renderBakes();
+    var body = { date: date, changes: changes.map(function (change) { return { loaf: change.row.key, batch: change.row.batch, field: change.field, value: change.value }; }) };
+    bakeQueue = bakeQueue.then(function () { return api("POST", "bakes/progress", body); }).catch(function (error) {
+      if (error.message === "signed-out") return;
+      state.bakesNote = "Couldn't save: " + error.message;
+      loadBakes();
+    });
+  }
+
+  function nowTime() {
+    var now = new Date();
+    return String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  }
+
+  function hoursText(value) {
+    return String(value).replace(".5", "½").replace(/^0½/, "½") + " h";
+  }
+
+  function stepCell(date, row, step) {
+    var p = progressOf(date, row);
+    var cell = el("td", { class: "step step-" + step.kind, "data-label": step.label });
+    var name = row.name + " batch " + (row.batch + 1) + ": " + step.label;
+    if (step.kind === "flag") {
+      var box = el("input", { type: "checkbox", "aria-label": name });
+      box.checked = Boolean(p[step.field]);
+      box.addEventListener("change", function () { saveSteps(date, [{ row: row, field: step.field, value: box.checked }]); });
+      cell.append(el("label", { class: "tick" }, box));
+    } else if (step.kind === "time") {
+      var time = el("input", { type: "time", value: p.ferment, "aria-label": name });
+      time.addEventListener("change", function () { saveSteps(date, [{ row: row, field: "ferment", value: time.value }]); });
+      var now = el("button", { type: "button", class: "mini", text: "Now" });
+      now.addEventListener("click", function () { saveSteps(date, [{ row: row, field: "ferment", value: nowTime() }]); });
+      cell.append(el("span", { class: "time-row" }, time, p.ferment ? null : now));
+    } else {
+      var value = Number(p[step.field]) || 0;
+      var less = el("button", { type: "button", class: "mini", text: "−", "aria-label": "Less: " + name });
+      less.disabled = value <= 0;
+      less.addEventListener("click", function () { saveSteps(date, [{ row: row, field: step.field, value: Math.max(0, value - step.step) }]); });
+      var more = el("button", { type: "button", class: "mini", text: "+", "aria-label": "More: " + name });
+      more.disabled = value >= step.max;
+      more.addEventListener("click", function () { saveSteps(date, [{ row: row, field: step.field, value: Math.min(step.max, value + step.step) }]); });
+      cell.append(el("span", { class: "counter" }, less, el("b", { text: step.field === "bulk2" ? hoursText(value) : String(value) }), more));
+    }
+    return cell;
+  }
+
+  // The "All batches" row: tick, start or add to every batch at once.
+  function allCell(date, rows, step) {
+    var cell = el("td", { class: "step", "data-label": step.label });
+    var label, changes;
+    if (step.kind === "flag") {
+      var allDone = rows.every(function (row) { return progressOf(date, row)[step.field]; });
+      label = allDone ? "Untick all" : "Tick all";
+      changes = rows.map(function (row) { return { row: row, field: step.field, value: !allDone }; });
+    } else if (step.kind === "time") {
+      label = "All now";
+      var time = nowTime();
+      changes = rows.filter(function (row) { return !progressOf(date, row).ferment; }).map(function (row) { return { row: row, field: "ferment", value: time }; });
+      if (!changes.length) return cell;
+    } else {
+      label = step.field === "bulk2" ? "+½ h all" : "+1 all";
+      changes = rows.map(function (row) { return { row: row, field: step.field, value: Math.min(step.max, (Number(progressOf(date, row)[step.field]) || 0) + step.step) }; });
+    }
+    cell.append(el("button", { type: "button", class: "mini wide", text: label, onclick: function () { saveSteps(date, changes); } }));
+    return cell;
+  }
+
+  function addLoavesForm(date) {
+    var names = {};
+    state.orders.forEach(function (order) { order.items.forEach(function (item) { names[loafKey(item.name)] = item.name; }); });
+    if (state.menu && state.menu.items) state.menu.items.forEach(function (item) { names[loafKey(item.name)] = item.name; });
+    var list = el("datalist", { id: "bake-loaf-names" }, ...Object.keys(names).map(function (key) { return names[key]; }).sort().map(function (name) { return el("option", { value: name }); }));
+    var name = el("input", { type: "text", list: "bake-loaf-names", placeholder: "Pick a loaf or type a new one", maxlength: "60", required: "required", "aria-label": "Loaf" });
+    var qty = el("input", { type: "number", min: "1", max: "50", value: "1", required: "required", "aria-label": "How many", class: "qty" });
+    var add = el("button", { type: "submit", class: "pill go", text: "Add" });
+    var cancel = el("button", { type: "button", class: "pill quiet", text: "Cancel", onclick: function () { state.bakesAdding = false; renderBakes(); } });
+    var error = el("p", { class: "error", role: "alert", hidden: "hidden" });
+    var form = el("form", { class: "add-loaves" },
+      el("div", { class: "add-row" }, name, qty, add, cancel), list,
+      el("p", { class: "hint", text: "Choose from your menu, now or past, or type a new name for a test loaf. They join that loaf's batches." }),
+      error);
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      add.disabled = true;
+      // A name you already have keeps its spelling, whatever case it's typed in.
+      var typed = name.value.replace(/\s+/g, " ").trim();
+      api("POST", "bakes/loaves", { date: date, name: names[loafKey(typed)] || typed, quantity: Number(qty.value) }).then(function (result) {
+        state.bakes.extras.push(result.extra);
+        state.bakesAdding = false;
+        state.bakesNote = "Added " + loavesText(result.extra.quantity) + " of " + result.extra.name + ".";
+        renderBakes();
+      }).catch(function (e) {
+        if (e.message === "signed-out") return;
+        add.disabled = false;
+        error.hidden = false;
+        error.textContent = e.message;
+      });
+    });
+    setTimeout(function () { name.focus(); }, 0);
+    return form;
+  }
+
+  function renderBakes() {
+    var view = $("bakes-view");
+    if (state.bakesError) {
+      view.replaceChildren(el("p", { class: "error", text: state.bakesError }), el("button", { type: "button", text: "Try again", onclick: loadBakes }));
+      return;
+    }
+    if (!state.bakes || !state.loaded) {
+      view.replaceChildren(el("p", { class: "empty", text: "Loading your bakes…" }));
+      return;
+    }
+    if (!state.bakes.ready) {
+      view.replaceChildren(el("p", { class: "empty", text: "The bake tracker needs the pickup database. See README, “Pickup drops”." }));
+      return;
+    }
+    var dates = bakeDates();
+    if (!state.bakeDate || (dates.indexOf(state.bakeDate) === -1 && state.bakeDate !== today())) {
+      state.bakeDate = dates.find(function (date) { return date >= today(); }) || dates[dates.length - 1] || today();
+    }
+    var date = state.bakeDate;
+    if (dates.indexOf(date) === -1) { dates.push(date); dates.sort(); }
+    var at = dates.indexOf(date);
+    var rows = bakeBatches(date);
+    var loaves = rows.reduce(function (total, row) { return total + row.quantity; }, 0);
+    var baked = rows.filter(function (row) { return progressOf(date, row).bake; }).length;
+
+    var picker = el("select", { "aria-label": "Order day" }, ...dates.map(function (d) {
+      var option = el("option", { value: d, text: shortDate(d) + (d === today() ? " (today)" : "") });
+      if (d === date) option.selected = true;
+      return option;
+    }));
+    picker.addEventListener("change", function () { state.bakeDate = picker.value; state.bakesAdding = false; state.bakesNote = ""; renderBakes(); });
+    var earlier = el("button", { type: "button", class: "pill quiet", text: "‹ Earlier", onclick: function () { state.bakeDate = dates[at - 1]; state.bakesNote = ""; renderBakes(); } });
+    earlier.disabled = at <= 0;
+    var later = el("button", { type: "button", class: "pill quiet", text: "Later ›", onclick: function () { state.bakeDate = dates[at + 1]; state.bakesNote = ""; renderBakes(); } });
+    later.disabled = at >= dates.length - 1;
+
+    var head = el("div", { class: "card bake-head" },
+      el("div", { class: "bake-pick" }, earlier, picker, later),
+      el("h2", { text: longDate(date) }),
+      el("p", { class: "muted", text: rows.length
+        ? loavesText(loaves) + " · " + plural(rows.length, "batch").replace("batchs", "batches") + " · " + baked + " of " + rows.length + " baked · Start by " + shortDate(addDays(date, -3))
+        : "No loaves for this day yet." })
+    );
+
+    var table = null;
+    if (rows.length) {
+      var body = el("tbody", {}, ...rows.map(function (row) {
+        var done = progressOf(date, row).bake;
+        return el("tr", { class: (done ? "done " : "") + (row.batch === 0 ? "first" : "") },
+          el("th", { scope: "row", class: "loaf" }, el("span", { text: row.name }), row.of > 1 ? el("small", { text: "Batch " + (row.batch + 1) + " of " + row.of }) : null),
+          el("td", { class: "qty-cell", "data-label": "Qty" }, el("b", { text: String(row.quantity) })),
+          ...BAKE_STEPS.map(function (step) { return stepCell(date, row, step); })
+        );
+      }));
+      var foot = rows.length > 1 ? el("tfoot", {}, el("tr", {},
+        el("th", { scope: "row", class: "loaf" }, el("span", { text: "All batches" })),
+        el("td", { class: "qty-cell", "data-label": "Qty" }, el("b", { text: String(loaves) })),
+        ...BAKE_STEPS.map(function (step) { return allCell(date, rows, step); })
+      )) : null;
+      table = el("div", { class: "bake-scroll" }, el("table", { class: "bake-table" },
+        el("thead", {}, el("tr", {}, el("th", { scope: "col", text: "Loaf" }), el("th", { scope: "col", text: "Qty" }),
+          ...BAKE_STEPS.map(function (step) { return el("th", { scope: "col", text: step.label }); }))),
+        body, foot));
+    }
+
+    var extras = state.bakes.extras.filter(function (extra) { return extra.date === date; });
+    var added = extras.length ? el("div", { class: "card bake-extras" },
+      el("h3", { text: "Added by hand" }),
+      el("ul", {}, ...extras.map(function (extra) {
+        var remove = el("button", { type: "button", class: "pill quiet", text: "Remove" });
+        remove.addEventListener("click", function () {
+          remove.disabled = true;
+          api("POST", "bakes/loaves/" + extra.id + "/remove").then(function () {
+            state.bakes.extras = state.bakes.extras.filter(function (other) { return other.id !== extra.id; });
+            state.bakesNote = "";
+            renderBakes();
+          }).catch(function (e) {
+            if (e.message === "signed-out") return;
+            remove.disabled = false;
+            state.bakesNote = "Couldn't remove: " + e.message;
+            renderBakes();
+          });
+        });
+        return el("li", {}, el("span", { text: extra.quantity + "\u00a0×\u00a0" + extra.name }), remove);
+      }))) : null;
+
+    var addButton = el("button", { type: "button", class: "pill", text: "+ Add loaves", onclick: function () { state.bakesAdding = true; if (!state.menu) loadMenu(); renderBakes(); } });
+    view.replaceChildren(...[
+      head,
+      state.bakesNote ? el("p", { class: "hint note", role: "status", text: state.bakesNote }) : null,
+      table,
+      state.bakesAdding ? el("div", { class: "card" }, addLoavesForm(date)) : el("div", { class: "bake-actions" }, addButton),
+      added
+    ].filter(Boolean));
   }
 
   /* ---------- Menu ---------- */

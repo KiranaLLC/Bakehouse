@@ -26,6 +26,11 @@ sites, which Safari would block).
   GET  /admin/api/schedule                   the delivery schedule (usual days, days off, extra days)
   POST /admin/api/schedule                   { usualDays: [3, 4, 5], noticeDays, bookAheadDays }
   POST /admin/api/schedule/day               { date, delivering: true | false }
+  GET  /admin/api/bakes                      loaves added by hand and each batch's progress
+  POST /admin/api/bakes/loaves               { date, name, quantity }: add loaves to a bake
+  POST /admin/api/bakes/loaves/<id>/remove   take added loaves off
+  POST /admin/api/bakes/progress             { date, changes: [{ loaf, batch, field, value }] }
+  POST /admin/api/bakes/counts               { date, counts: [{ name, quantity }] }: the loaves ordered
   GET  /admin/api/menu                       every loaf, on the menu and removed
   POST /admin/api/menu                       add a loaf
   POST /admin/api/menu/order                 { ids: [...] }: the menu's new order
@@ -54,6 +59,7 @@ import { bakeryTodayValue, formatDeliveryDate } from "../../delivery-rules.js";
 import { NON_LOAF_LINES, invoiceLoafItems } from "./capacity.js";
 import { ADMIN_PAGE } from "./admin-page.js";
 import { iconResponse } from "./admin-icons.js";
+import { BakeError, addBakeLoaves, listBakes, removeBakeLoaves, saveBakeCounts, saveBakeProgress } from "./bakes.js";
 import {
   DropError,
   createDrop,
@@ -142,6 +148,11 @@ export async function handleAdmin(request, env, { stripe }) {
       return json(await listOpenOrders(env, stripe));
     }
 
+    if (path.startsWith("/admin/api/bakes")) {
+      const bakes = await handleBakeRoutes(request, path, env);
+      if (bakes) return bakes;
+    }
+
     if (path.startsWith("/admin/api/gift-cards")) {
       const gifts = await handleGiftCards(request, path, env);
       if (gifts) return gifts;
@@ -195,7 +206,7 @@ export async function handleAdmin(request, env, { stripe }) {
 
   } catch (error) {
 
-    if (error instanceof DropError || error instanceof EmailError || error instanceof ScheduleError || error instanceof MenuError) {
+    if (error instanceof DropError || error instanceof EmailError || error instanceof ScheduleError || error instanceof MenuError || error instanceof BakeError) {
       return json({ error: error.message }, 400);
     }
 
@@ -208,6 +219,30 @@ export async function handleAdmin(request, env, { stripe }) {
 
   }
 
+}
+
+/*
+==================================================
+BAKES (see bakes.js)
+==================================================
+*/
+
+async function handleBakeRoutes(request, path, env) {
+  if (request.method === "GET" && path === "/admin/api/bakes") {
+    if (!env.DB) return json({ ready: false, counts: [], extras: [], progress: [] });
+    return json({ ready: true, ...(await listBakes(env, bakeryTodayValue())) });
+  }
+  if (request.method !== "POST") return null;
+  const body = await request.json().catch(() => ({}));
+  if (path === "/admin/api/bakes/loaves") return json({ ok: true, extra: await addBakeLoaves(env, body) });
+  if (path === "/admin/api/bakes/progress") return json(await saveBakeProgress(env, body));
+  if (path === "/admin/api/bakes/counts") return json(await saveBakeCounts(env, body));
+  const remove = path.match(/^\/admin\/api\/bakes\/loaves\/(\d+)\/remove$/);
+  if (remove) {
+    await removeBakeLoaves(env, remove[1]);
+    return json({ ok: true });
+  }
+  return null;
 }
 
 /*

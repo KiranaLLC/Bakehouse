@@ -29,6 +29,7 @@ sites, which Safari would block).
   GET  /admin/api/bakes                      loaves added by hand and each batch's progress
   POST /admin/api/bakes/loaves               { date, name, quantity }: add loaves to a bake
   POST /admin/api/bakes/loaves/<id>/remove   take added loaves off
+  POST /admin/api/bakes/loaves/<id>/rename   { name }: rename added loaves ("Extra" → a flavour)
   POST /admin/api/bakes/progress             { date, changes: [{ loaf, batch, field, value }] }
   POST /admin/api/bakes/counts               { date, counts: [{ name, quantity }] }: the loaves ordered
   GET  /admin/api/menu                       every loaf, on the menu and removed
@@ -59,7 +60,7 @@ import { bakeryTodayValue, formatDeliveryDate } from "../../delivery-rules.js";
 import { NON_LOAF_LINES, invoiceLoafItems } from "./capacity.js";
 import { ADMIN_PAGE } from "./admin-page.js";
 import { iconResponse } from "./admin-icons.js";
-import { BakeError, addBakeLoaves, listBakes, removeBakeLoaves, saveBakeCounts, saveBakeProgress } from "./bakes.js";
+import { BakeError, addBakeLoaves, listBakes, removeBakeLoaves, renameBakeLoaves, saveBakeCounts, saveBakeProgress } from "./bakes.js";
 import {
   DropError,
   createDrop,
@@ -237,6 +238,8 @@ async function handleBakeRoutes(request, path, env) {
   if (path === "/admin/api/bakes/loaves") return json({ ok: true, extra: await addBakeLoaves(env, body) });
   if (path === "/admin/api/bakes/progress") return json(await saveBakeProgress(env, body));
   if (path === "/admin/api/bakes/counts") return json(await saveBakeCounts(env, body));
+  const rename = path.match(/^\/admin\/api\/bakes\/loaves\/(\d+)\/rename$/);
+  if (rename) return json({ ok: true, extra: await renameBakeLoaves(env, rename[1], body) });
   const remove = path.match(/^\/admin\/api\/bakes\/loaves\/(\d+)\/remove$/);
   if (remove) {
     await removeBakeLoaves(env, remove[1]);

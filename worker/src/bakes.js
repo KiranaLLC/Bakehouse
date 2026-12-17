@@ -214,3 +214,33 @@ export async function saveBakeCounts(env, input = {}) {
   }
   return { ok: true };
 }
+
+/*
+  Renames loaves added by hand (say "Extra" once you know what it'll be).
+  Loaves from orders can't be renamed: they aren't here. If nothing else
+  on that day had the old name, its batches' progress moves to the new
+  name, unless that loaf already has progress of its own.
+*/
+export async function renameBakeLoaves(env, id, input = {}) {
+  if (!/^\d{1,9}$/.test(String(id))) throw new BakeError("Those loaves aren't on the bake any more. Refresh the page.");
+  const name = String(input.name ?? "").replace(/\s+/g, " ").trim();
+  if (!name) throw new BakeError("Please type the loaf's new name.");
+  if (name.length > 60) throw new BakeError("Please keep the loaf's name to 60 characters.");
+  await ensureTables(env);
+  const row = await env.DB.prepare("SELECT id, order_date, name, quantity FROM bake_extras WHERE id = ?1").bind(Number(id)).first();
+  if (!row) throw new BakeError("Those loaves aren't on the bake any more. Refresh the page.");
+  const date = row.order_date;
+  const from = loafKey(row.name);
+  const to = loafKey(name);
+  await env.DB.prepare("UPDATE bake_extras SET name = ?2 WHERE id = ?1").bind(row.id, name).run();
+  if (from !== to) {
+    const sameDay = (await env.DB.prepare("SELECT id, name FROM bake_extras WHERE order_date = ?1 AND id != ?2").bind(date, row.id).all()).results;
+    const others = { n: sameDay.filter(other => loafKey(other.name) === from).length };
+    const ordered = await env.DB.prepare("SELECT COUNT(*) AS n FROM bake_counts WHERE order_date = ?1 AND loaf = ?2 AND quantity > 0").bind(date, from).first();
+    const taken = await env.DB.prepare("SELECT COUNT(*) AS n FROM bake_progress WHERE order_date = ?1 AND loaf = ?2").bind(date, to).first();
+    if (!Number(others.n) && !Number(ordered.n) && !Number(taken.n)) {
+      await env.DB.prepare("UPDATE bake_progress SET loaf = ?3 WHERE order_date = ?1 AND loaf = ?2").bind(date, from, to).run();
+    }
+  }
+  return { id: row.id, date, name, quantity: Number(row.quantity) };
+}

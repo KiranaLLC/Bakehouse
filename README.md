@@ -171,6 +171,16 @@ Then turn on Cloudflare Access:
    only hellokiranabakehouse@gmail.com. Remove any other address.
 4. Open the orders page in a private window to check: you should get a
    Cloudflare screen asking for your email before anything else.
+5. Let the page's icon through, so Safari shows it in the tab (Safari
+   fetches icons without your Access sign-in and shows a grey letter
+   instead). In **Manage Cloudflare Access** (Zero Trust → Access →
+   Applications → the kirana-orders app → **Edit**), under
+   **Public path overrides** click **Manage public paths** and add
+   `/icons/*` and `/favicon.ico`, then save. Only the icon lives there.
+   If your dashboard has no public paths option, add a second
+   self-hosted application for `kirana-orders.<your-account>.workers.dev`
+   with the path `icons/*` and one policy: action **Bypass**, include
+   **Everyone**.
 
 To sign out every device, set a new password the same way and run
 `npm run deploy:orders` again.

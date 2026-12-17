@@ -9,7 +9,7 @@ the whole thing can sit behind Cloudflare Access
 checkout worker stays public for customers.
 
   /        → redirects to /admin
-  /favicon.ico, /apple-touch-icon.png → the page's icon
+  /icons/..., /favicon.ico → the page's icon (public: nothing private)
   /admin   → the orders page and its API
 
 Deploy with:
@@ -31,10 +31,10 @@ export default {
       return handleAdmin(request, env, { stripe });
     }
 
-    // Safari and some others ask the site's root for its icon, whatever the page says.
-    if (request.method === "GET" || request.method === "HEAD") {
-      const root = { "/favicon.ico": "/admin/icon-32.png", "/apple-touch-icon.png": "/admin/apple-touch-icon.png", "/apple-touch-icon-precomposed.png": "/admin/apple-touch-icon.png" }[url.pathname];
-      if (root) return iconResponse(root);
+    // The page's icon, outside /admin so Cloudflare Access can let it through.
+    if ((request.method === "GET" || request.method === "HEAD") && (url.pathname.startsWith("/icons/") || url.pathname === "/favicon.ico" || url.pathname.startsWith("/apple-touch-icon"))) {
+      const icon = iconResponse(url.pathname);
+      if (icon) return icon;
     }
 
     if (url.pathname === "/" && request.method === "GET") {

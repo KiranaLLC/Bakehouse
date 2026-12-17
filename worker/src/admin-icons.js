@@ -18,8 +18,21 @@ function bytes(base64) {
   return out;
 }
 
-// The icon for a path, or null.
+/*
+  The icon for a path, or null. The page links to /icons/..., which
+  Cloudflare Access must let through without signing in (see README,
+  "Orders page"): Safari fetches icons without the Access sign-in and
+  shows a grey letter instead. /admin/... are the older addresses.
+*/
 export function iconResponse(path) {
+  path = {
+    "/icons/orders.svg": "/admin/icon.svg",
+    "/icons/orders-32.png": "/admin/icon-32.png",
+    "/icons/apple-touch-icon.png": "/admin/apple-touch-icon.png",
+    "/favicon.ico": "/admin/icon-32.png",
+    "/apple-touch-icon.png": "/admin/apple-touch-icon.png",
+    "/apple-touch-icon-precomposed.png": "/admin/apple-touch-icon.png"
+  }[path] || path;
   const headers = { "Cache-Control": "public, max-age=604800", "X-Content-Type-Options": "nosniff" };
   if (path === "/admin/icon.svg") return new Response(ICON_SVG, { headers: { ...headers, "Content-Type": "image/svg+xml" } });
   if (path === "/admin/icon-32.png") return new Response(bytes(ICON_32_PNG), { headers: { ...headers, "Content-Type": "image/png" } });

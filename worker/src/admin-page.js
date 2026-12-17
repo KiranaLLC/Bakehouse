@@ -7,10 +7,6 @@
   backticks and dollar-brace.
 */
 
-// The icon is in the page itself: Cloudflare Access answers the browser's
-// separate icon requests with its sign-in page, so a linked icon never shows.
-import { ICON_32_PNG, ICON_SVG, TOUCH_ICON_PNG } from "./admin-icons.js";
-
 export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -18,9 +14,9 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Orders · Kirana Bakehouse</title>
-<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(ICON_SVG)}" type="image/svg+xml">
-<link rel="icon" href="data:image/png;base64,${ICON_32_PNG}" type="image/png" sizes="32x32">
-<link rel="apple-touch-icon" href="data:image/png;base64,${TOUCH_ICON_PNG}">
+<link rel="icon" href="/icons/orders.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/orders-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Kirana Orders">
 <style>
   :root {

@@ -432,6 +432,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   @keyframes bake-flash { 0%, 35% { background: #f6d58e; } 100% { background: transparent; } }
   .bake-table tfoot th, .bake-table tfoot td { background: white; border-bottom: 0; }
   .bake-table .qty-cell b { font-size: 1.05rem; }
+  .loaf-ticks { display: inline-flex; gap: 8px; }
   .bake-table .tick input { width: 22px; height: 22px; accent-color: var(--good); cursor: pointer; }
   .bake-table input[type=time] { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: white; }
   .time-row, .counter { display: inline-flex; gap: 6px; align-items: center; }
@@ -1214,10 +1215,10 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     { field: "ferment", label: "Ferment start", kind: "time" },
     { field: "folds", label: "Stretch & folds", kind: "count", step: 1, max: 50 },
     { field: "bulk1", label: "1st proof (fridge)", title: "1st proof", note: "(fridge)", kind: "flag" },
-    { field: "shape", label: "Shape", kind: "flag" },
-    { field: "bulk2", label: "2nd proof (room temp, hours)", title: "2nd proof", note: "(room temp)", kind: "count", step: 1, max: 72 },
+    { field: "shape", label: "Shape", kind: "loaves" },
+    { field: "bulk2", label: "2nd proof (room temp)", title: "2nd proof", note: "(room temp)", kind: "count", step: 1, max: 72 },
     { field: "proof", label: "Final proof (fridge)", title: "Final proof", note: "(fridge)", kind: "flag" },
-    { field: "bake", label: "Bake", kind: "flag" }
+    { field: "bake", label: "Bake", kind: "loaves" }
   ];
   var bakeQueue = Promise.resolve();
   var stripWatch = null;
@@ -1317,7 +1318,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   function progressOf(date, row) {
     var found = state.bakes.progress.find(function (p) { return p.date === date && p.loaf === row.key && p.batch === row.batch; });
     if (!found) {
-      found = { date: date, loaf: row.key, batch: row.batch, autolyse: false, ferment: "", folds: 0, bulk1: false, shape: false, bulk2: 0, proof: false, bake: false };
+      found = { date: date, loaf: row.key, batch: row.batch, autolyse: false, ferment: "", folds: 0, bulk1: false, shape: 0, bulk2: 0, proof: false, bake: 0 };
       state.bakes.progress.push(found);
     }
     return found;
@@ -1347,11 +1348,31 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     return String(value).replace(".5", "½").replace(/^0½/, "½") + " h";
   }
 
+  // Shape and Bake are ticked loaf by loaf: bit 1 the batch's first loaf, bit 2 its second.
+  function loafBits(row) { return (1 << row.quantity) - 1; }
+  function loavesDone(date, row, field) {
+    var value = Number(progressOf(date, row)[field]) & loafBits(row);
+    return (value & 1) + ((value >> 1) & 1);
+  }
+  function allLoavesDone(date, row, field) { return loavesDone(date, row, field) === row.quantity; }
+
   function stepCell(date, row, step) {
     var p = progressOf(date, row);
     var cell = el("td", { class: "step step-" + step.kind, "data-label": step.label });
     var name = row.name + " batch " + (row.batch + 1) + ": " + step.label;
-    if (step.kind === "flag") {
+    if (step.kind === "loaves") {
+      var ticks = el("span", { class: "loaf-ticks" });
+      for (var i = 0; i < row.quantity; i++) (function (bit, n) {
+        var one = el("input", { type: "checkbox", "aria-label": name + (row.quantity > 1 ? ", loaf " + n : "") });
+        one.checked = Boolean(Number(p[step.field]) & bit);
+        one.addEventListener("change", function () {
+          var value = Number(progressOf(date, row)[step.field]) & loafBits(row);
+          saveSteps(date, [{ row: row, field: step.field, value: one.checked ? value | bit : value & ~bit }]);
+        });
+        ticks.append(el("label", { class: "tick" }, one));
+      })(1 << i, i + 1);
+      cell.append(ticks);
+    } else if (step.kind === "flag") {
       var box = el("input", { type: "checkbox", "aria-label": name });
       box.checked = Boolean(p[step.field]);
       box.addEventListener("change", function () { saveSteps(date, [{ row: row, field: step.field, value: box.checked }]); });
@@ -1379,7 +1400,11 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   function allCell(date, rows, step) {
     var cell = el("td", { class: "step", "data-label": step.label });
     var label, changes;
-    if (step.kind === "flag") {
+    if (step.kind === "loaves") {
+      var everyLoaf = rows.every(function (row) { return allLoavesDone(date, row, step.field); });
+      label = everyLoaf ? "Untick all" : "Tick all";
+      changes = rows.map(function (row) { return { row: row, field: step.field, value: everyLoaf ? 0 : loafBits(row) }; });
+    } else if (step.kind === "flag") {
       var allDone = rows.every(function (row) { return progressOf(date, row)[step.field]; });
       label = allDone ? "Untick all" : "Tick all";
       changes = rows.map(function (row) { return { row: row, field: step.field, value: !allDone }; });
@@ -1636,7 +1661,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     if (dates.indexOf(date) === -1) { dates.push(date); dates.sort(); }
     var rows = bakeBatches(date);
     var loaves = rows.reduce(function (total, row) { return total + row.quantity; }, 0);
-    var baked = rows.filter(function (row) { return progressOf(date, row).bake; }).reduce(function (total, row) { return total + row.quantity; }, 0);
+    var baked = rows.reduce(function (total, row) { return total + loavesDone(date, row, "bake"); }, 0);
 
     // Every day as a button; the arrows scroll when there are more than fit.
     function go(d) { state.bakeDate = d; state.bakesAdding = false; state.bakeForm = null; state.bakesNote = ""; renderBakes(); }
@@ -1680,7 +1705,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     var table = null;
     if (rows.length) {
       var body = el("tbody", {}, ...rows.map(function (row) {
-        var done = progressOf(date, row).bake;
+        var done = allLoavesDone(date, row, "bake");
         var flash = state.bakeFlash === row.key + "|" + row.batch;
         return el("tr", { class: (done ? "done " : "") + (row.batch === 0 ? "first " : "") + (flash ? "flash" : "") },
           el("th", { scope: "row", class: "loaf" }, el("span", { text: row.name }), row.of > 1 ? el("small", { text: "Batch " + (row.batch + 1) + " of " + row.of }) : null),

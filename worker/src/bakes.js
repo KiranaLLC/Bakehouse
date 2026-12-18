@@ -6,7 +6,8 @@ Every loaf ordered for a day, split into batches
 of 2 (the bakery preps 2 at a time), with each
 batch's steps: autolyse, ferment start, stretch
 and folds, 1st proof in the fridge, shape, 2nd
-proof (hours), final proof, bake. Work starts about 3
+proof (hours), final proof, bake.
+Shape and bake are ticked loaf by loaf. Work starts about 3
 days before the order day, but it's all kept on
 the order day.
 
@@ -40,10 +41,10 @@ const FIELDS = {
   ferment: "time",
   folds: "count",
   bulk1: "flag",
-  shape: "flag",
+  shape: "loaves",
   bulk2: "hours",
   proof: "flag",
-  bake: "flag"
+  bake: "loaves"
 };
 
 async function ensureTables(env) {
@@ -82,6 +83,15 @@ async function ensureTables(env) {
   // Final proof came later: add its column to a table made before it.
   const columns = (await env.DB.prepare("PRAGMA table_info(bake_progress)").all()).results.map(column => column.name);
   if (!columns.includes("proof")) await env.DB.prepare("ALTER TABLE bake_progress ADD COLUMN proof INTEGER NOT NULL DEFAULT 0").run();
+  // Shape and Bake are ticked per loaf: bit 1 the first loaf of the batch,
+  // bit 2 the second. Ticks saved before that meant the whole batch.
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS bake_upgrades (name TEXT PRIMARY KEY)").run();
+  const upgraded = await env.DB.prepare("SELECT name FROM bake_upgrades WHERE name = 'per-loaf ticks'").first();
+  if (!upgraded) {
+    await env.DB.prepare("UPDATE bake_progress SET shape = 3 WHERE shape = 1").run();
+    await env.DB.prepare("UPDATE bake_progress SET bake = 3 WHERE bake = 1").run();
+    await env.DB.prepare("INSERT OR IGNORE INTO bake_upgrades (name) VALUES ('per-loaf ticks')").run();
+  }
   ready.add(env.DB);
 }
 
@@ -115,10 +125,10 @@ export async function listBakes(env, today) {
       ferment: row.ferment || "",
       folds: Number(row.folds),
       bulk1: Boolean(row.bulk1),
-      shape: Boolean(row.shape),
+      shape: Number(row.shape),
       bulk2: Number(row.bulk2),
       proof: Boolean(row.proof),
-      bake: Boolean(row.bake)
+      bake: Number(row.bake)
     }))
   };
 }
@@ -145,6 +155,14 @@ export async function removeBakeLoaves(env, id) {
 function cleanValue(field, value) {
   const kind = FIELDS[field];
   if (kind === "flag") return value ? 1 : 0;
+  if (kind === "loaves") {
+    // Which loaves of the batch are ticked: 1 the first, 2 the second, 3 both.
+    // A page from before per-loaf ticks sends true or false for the batch.
+    if (typeof value === "boolean") return value ? 3 : 0;
+    const loaves = Number(value);
+    if (!Number.isInteger(loaves) || loaves < 0 || loaves > 3) throw new BakeError("Couldn't save that tick. Refresh the page and try again.");
+    return loaves;
+  }
   if (kind === "time") {
     const time = String(value ?? "").trim();
     if (time && !TIME.test(time)) throw new BakeError("Please enter the ferment start as a time.");

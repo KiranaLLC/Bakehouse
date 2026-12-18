@@ -1202,8 +1202,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     { field: "folds", label: "Stretch & folds", kind: "count", step: 1, max: 50 },
     { field: "bulk1", label: "1st proof (fridge)", title: "1st proof", note: "fridge", kind: "flag" },
     { field: "shape", label: "Shape", kind: "flag" },
-    { field: "bulk2", label: "2nd proof", kind: "count", step: 1, max: 72 },
-    { field: "proof", label: "Final proof", kind: "flag" },
+    { field: "bulk2", label: "2nd proof (room temp, hours)", title: "2nd proof", note: "room temp", kind: "count", step: 1, max: 72 },
+    { field: "proof", label: "Final proof (fridge)", title: "Final proof", note: "fridge", kind: "flag" },
     { field: "bake", label: "Bake", kind: "flag" }
   ];
   var bakeQueue = Promise.resolve();

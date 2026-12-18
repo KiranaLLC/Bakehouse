@@ -82,7 +82,7 @@ test("each batch's steps are saved by order day, loaf (any case) and batch", asy
   assert.equal(saved.status, 200);
   const { progress } = (await admin("GET", "/admin/api/bakes", { cookie })).body;
   const first = progress.find(p => p.batch === 0);
-  assert.deepEqual(first, { date: DAY, loaf: "cong la", batch: 0, autolyse: true, ferment: "07:30", folds: 3, bulk1: false, shape: false, bulk2: 0, proof: false, bake: false });
+  assert.deepEqual(first, { date: DAY, loaf: "cong la", batch: 0, autolyse: true, ferment: "07:30", folds: 3, bulk1: false, shape: 0, bulk2: 0, proof: false, bake: 0 });
   assert.equal(progress.find(p => p.batch === 1).bulk2, 1.5);
 });
 
@@ -150,7 +150,20 @@ test("a tracker made before Final proof gets the new column, keeping its ticks",
   const saved = await admin("POST", "/admin/api/bakes/progress", { cookie, body: { date: DAY, changes: [{ loaf: "Cong La", batch: 0, field: "proof", value: true }] } });
   assert.equal(saved.status, 200);
   const [row] = (await admin("GET", "/admin/api/bakes", { cookie })).body.progress;
-  assert.equal(row.shape, true);
+  assert.equal(row.shape, 3, "a batch tick from before means both loaves");
   assert.equal(row.proof, true);
-  assert.equal(row.bake, false);
+  assert.equal(row.bake, 0);
+});
+
+test("Shape and Bake are ticked loaf by loaf", async () => {
+  const cookie = await signIn();
+  const save = changes => admin("POST", "/admin/api/bakes/progress", { cookie, body: { date: DAY, changes } });
+  assert.equal((await save([{ loaf: "Cong La", batch: 0, field: "shape", value: 2 }, { loaf: "Cong La", batch: 0, field: "bake", value: 1 }])).status, 200);
+  let [row] = (await admin("GET", "/admin/api/bakes", { cookie })).body.progress;
+  assert.equal(row.shape, 2, "only the second loaf is shaped");
+  assert.equal(row.bake, 1, "only the first loaf is baked");
+  await save([{ loaf: "Cong La", batch: 0, field: "bake", value: true }]);
+  [row] = (await admin("GET", "/admin/api/bakes", { cookie })).body.progress;
+  assert.equal(row.bake, 3, "a page from before ticks the whole batch");
+  assert.equal((await save([{ loaf: "Cong La", batch: 0, field: "bake", value: 4 }])).status, 400);
 });

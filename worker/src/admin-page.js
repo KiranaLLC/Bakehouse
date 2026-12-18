@@ -1636,7 +1636,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     if (dates.indexOf(date) === -1) { dates.push(date); dates.sort(); }
     var rows = bakeBatches(date);
     var loaves = rows.reduce(function (total, row) { return total + row.quantity; }, 0);
-    var baked = rows.filter(function (row) { return progressOf(date, row).bake; }).length;
+    var baked = rows.filter(function (row) { return progressOf(date, row).bake; }).reduce(function (total, row) { return total + row.quantity; }, 0);
 
     // Every day as a button; the arrows scroll when there are more than fit.
     function go(d) { state.bakeDate = d; state.bakesAdding = false; state.bakeForm = null; state.bakesNote = ""; renderBakes(); }
@@ -1673,7 +1673,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       el("div", { class: "bake-pick" }, back, strip, next),
       el("h2", { text: longDate(date) }),
       el("p", { class: "muted", text: rows.length
-        ? loavesText(loaves) + " · " + plural(rows.length, "batch").replace("batchs", "batches") + " · " + baked + " of " + rows.length + " baked · Start by " + shortDate(addDays(date, -3))
+        ? loavesText(loaves) + " · " + baked + " of " + loaves + " baked · Start by " + shortDate(addDays(date, -3))
         : "No loaves for this day yet." })
     );
 

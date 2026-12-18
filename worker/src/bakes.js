@@ -5,8 +5,8 @@ BAKES (orders worker, admin page's Bakes tab)
 Every loaf ordered for a day, split into batches
 of 2 (the bakery preps 2 at a time), with each
 batch's steps: autolyse, ferment start, stretch
-and folds, 1st bulk in the fridge, shape, 2nd
-bulk outside (hours), bake. Work starts about 3
+and folds, 1st proof in the fridge, shape, 2nd
+proof (hours), final proof, bake. Work starts about 3
 days before the order day, but it's all kept on
 the order day.
 
@@ -42,6 +42,7 @@ const FIELDS = {
   bulk1: "flag",
   shape: "flag",
   bulk2: "hours",
+  proof: "flag",
   bake: "flag"
 };
 
@@ -73,10 +74,14 @@ async function ensureTables(env) {
     bulk1 INTEGER NOT NULL DEFAULT 0,
     shape INTEGER NOT NULL DEFAULT 0,
     bulk2 REAL NOT NULL DEFAULT 0,
+    proof INTEGER NOT NULL DEFAULT 0,
     bake INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL,
     PRIMARY KEY (order_date, loaf, batch)
   )`).run();
+  // Final proof came later: add its column to a table made before it.
+  const columns = (await env.DB.prepare("PRAGMA table_info(bake_progress)").all()).results.map(column => column.name);
+  if (!columns.includes("proof")) await env.DB.prepare("ALTER TABLE bake_progress ADD COLUMN proof INTEGER NOT NULL DEFAULT 0").run();
   ready.add(env.DB);
 }
 
@@ -112,6 +117,7 @@ export async function listBakes(env, today) {
       bulk1: Boolean(row.bulk1),
       shape: Boolean(row.shape),
       bulk2: Number(row.bulk2),
+      proof: Boolean(row.proof),
       bake: Boolean(row.bake)
     }))
   };
@@ -151,7 +157,7 @@ function cleanValue(field, value) {
   }
   const hours = Number(value);
   if (!Number.isFinite(hours) || hours < 0 || hours > 72 || Math.round(hours * 2) !== hours * 2) {
-    throw new BakeError("2nd bulk should be in half hours, up to 72.");
+    throw new BakeError("2nd proof should be in hours, up to 72.");
   }
   return hours;
 }

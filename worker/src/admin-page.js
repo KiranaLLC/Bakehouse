@@ -411,7 +411,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .bake-scroll { overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
   .bake-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
   .bake-table th, .bake-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; white-space: nowrap; }
-  .bake-table thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; background: white; }
+  .bake-table thead th { font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; background: white; white-space: normal; line-height: 1.25; }
+  @media (min-width: 761px) { .bake-table th, .bake-table td { padding: 8px 6px; } .bake-table th.loaf, .bake-table thead th:first-child { padding-left: 12px; } .time-row .mini { padding: 0 6px; } }
   .bake-table th.loaf, .bake-table thead th:first-child { text-align: left; white-space: normal; min-width: 150px; }
   .bake-table th.loaf span { display: block; font-weight: 700; color: var(--deep-brown); }
   .bake-table th.loaf small { color: var(--muted); font-weight: 400; }
@@ -1198,9 +1199,10 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     { field: "autolyse", label: "Autolyse", kind: "flag" },
     { field: "ferment", label: "Ferment start", kind: "time" },
     { field: "folds", label: "Stretch & folds", kind: "count", step: 1, max: 50 },
-    { field: "bulk1", label: "1st bulk (fridge)", kind: "flag" },
+    { field: "bulk1", label: "1st proof (fridge)", kind: "flag" },
     { field: "shape", label: "Shape", kind: "flag" },
-    { field: "bulk2", label: "2nd bulk (hours)", kind: "count", step: 1, max: 72 },
+    { field: "bulk2", label: "2nd proof (hours)", kind: "count", step: 1, max: 72 },
+    { field: "proof", label: "Final proof", kind: "flag" },
     { field: "bake", label: "Bake", kind: "flag" }
   ];
   var bakeQueue = Promise.resolve();
@@ -1301,7 +1303,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   function progressOf(date, row) {
     var found = state.bakes.progress.find(function (p) { return p.date === date && p.loaf === row.key && p.batch === row.batch; });
     if (!found) {
-      found = { date: date, loaf: row.key, batch: row.batch, autolyse: false, ferment: "", folds: 0, bulk1: false, shape: false, bulk2: 0, bake: false };
+      found = { date: date, loaf: row.key, batch: row.batch, autolyse: false, ferment: "", folds: 0, bulk1: false, shape: false, bulk2: 0, proof: false, bake: false };
       state.bakes.progress.push(found);
     }
     return found;

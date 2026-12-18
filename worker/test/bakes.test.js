@@ -82,7 +82,7 @@ test("each batch's steps are saved by order day, loaf (any case) and batch", asy
   assert.equal(saved.status, 200);
   const { progress } = (await admin("GET", "/admin/api/bakes", { cookie })).body;
   const first = progress.find(p => p.batch === 0);
-  assert.deepEqual(first, { date: DAY, loaf: "cong la", batch: 0, autolyse: true, ferment: "07:30", folds: 3, bulk1: false, shape: false, bulk2: 0, bake: false });
+  assert.deepEqual(first, { date: DAY, loaf: "cong la", batch: 0, autolyse: true, ferment: "07:30", folds: 3, bulk1: false, shape: false, bulk2: 0, proof: false, bake: false });
   assert.equal(progress.find(p => p.batch === 1).bulk2, 1.5);
 });
 
@@ -137,4 +137,20 @@ test("renaming needs a name, and leaves progress alone when the old name is stil
   const list = (await admin("GET", "/admin/api/bakes", { cookie })).body;
   assert.deepEqual(list.extras.map(e => e.name).sort(), ["Extra", "Pesto"]);
   assert.deepEqual(list.progress.map(p => p.loaf), ["extra"]);
+});
+
+test("a tracker made before Final proof gets the new column, keeping its ticks", async () => {
+  await env.DB.prepare(`CREATE TABLE bake_progress (
+    order_date TEXT NOT NULL, loaf TEXT NOT NULL, batch INTEGER NOT NULL,
+    autolyse INTEGER NOT NULL DEFAULT 0, ferment TEXT NOT NULL DEFAULT '', folds INTEGER NOT NULL DEFAULT 0,
+    bulk1 INTEGER NOT NULL DEFAULT 0, shape INTEGER NOT NULL DEFAULT 0, bulk2 REAL NOT NULL DEFAULT 0,
+    bake INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, PRIMARY KEY (order_date, loaf, batch))`).run();
+  await env.DB.prepare("INSERT INTO bake_progress (order_date, loaf, batch, shape, updated_at) VALUES (?1, 'cong la', 0, 1, 'x')").bind(DAY).run();
+  const cookie = await signIn();
+  const saved = await admin("POST", "/admin/api/bakes/progress", { cookie, body: { date: DAY, changes: [{ loaf: "Cong La", batch: 0, field: "proof", value: true }] } });
+  assert.equal(saved.status, 200);
+  const [row] = (await admin("GET", "/admin/api/bakes", { cookie })).body.progress;
+  assert.equal(row.shape, true);
+  assert.equal(row.proof, true);
+  assert.equal(row.bake, false);
 });

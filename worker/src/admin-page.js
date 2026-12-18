@@ -411,12 +411,25 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .bake-scroll { overflow-x: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
   .bake-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
   .bake-table th, .bake-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; white-space: nowrap; }
-  .bake-table thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; background: white; }
+  .bake-table thead th { font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; background: white; white-space: normal; line-height: 1.25; }
+  .bake-table thead .th-note { display: block; font-size: .68rem; font-weight: 600; text-transform: none; letter-spacing: 0; }
+  @media (min-width: 761px) { .bake-table th, .bake-table td { padding: 8px 6px; } .bake-table th.loaf, .bake-table thead th:first-child { padding-left: 12px; } .time-row .mini { padding: 0 6px; } }
   .bake-table th.loaf, .bake-table thead th:first-child { text-align: left; white-space: normal; min-width: 150px; }
   .bake-table th.loaf span { display: block; font-weight: 700; color: var(--deep-brown); }
   .bake-table th.loaf small { color: var(--muted); font-weight: 400; }
   .bake-table tbody tr.first:not(:first-child) th, .bake-table tbody tr.first:not(:first-child) td { border-top: 2px solid var(--line); }
+  /* The row under the pointer (or being typed in) is highlighted with a bar on its left, and the row just changed lights up, so it's clear which loaf you're on. */
   .bake-table tbody tr.done { background: #eef5e8; }
+  .bake-table tbody tr > :first-child { box-shadow: inset 4px 0 0 transparent; transition: box-shadow .12s; }
+  .bake-table tbody tr:focus-within { background: #f3e6cc; }
+  .bake-table tbody tr:focus-within > :first-child { box-shadow: inset 4px 0 0 var(--deep-brown); }
+  @media (hover: hover) {
+    .bake-table tbody tr:hover { background: #f3e6cc; }
+    .bake-table tbody tr.done:hover, .bake-table tbody tr.done:focus-within { background: #dcebd1; }
+    .bake-table tbody tr:hover > :first-child { box-shadow: inset 4px 0 0 var(--deep-brown); }
+  }
+  .bake-table tbody tr.flash > * { animation: bake-flash 1.4s ease-out; }
+  @keyframes bake-flash { 0%, 35% { background: #f6d58e; } 100% { background: transparent; } }
   .bake-table tfoot th, .bake-table tfoot td { background: white; border-bottom: 0; }
   .bake-table .qty-cell b { font-size: 1.05rem; }
   .bake-table .tick input { width: 22px; height: 22px; accent-color: var(--good); cursor: pointer; }
@@ -468,6 +481,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     .bake-table thead { display: none; }
     .bake-table tr { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; padding: 6px 12px; }
     .bake-table tbody tr.done { background: #eef5e8; }
+    .bake-table tbody tr:focus-within:not(.done) { background: var(--paper); }
+    .bake-table tbody tr > :first-child { box-shadow: none; }
     .bake-table tbody tr.first:not(:first-child) th, .bake-table tbody tr.first:not(:first-child) td { border-top: 0; }
     .bake-table th, .bake-table td { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; text-align: left; border-bottom: 1px solid var(--line); }
     .bake-table tr > :last-child { border-bottom: 0; }
@@ -1198,9 +1213,10 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     { field: "autolyse", label: "Autolyse", kind: "flag" },
     { field: "ferment", label: "Ferment start", kind: "time" },
     { field: "folds", label: "Stretch & folds", kind: "count", step: 1, max: 50 },
-    { field: "bulk1", label: "1st bulk (fridge)", kind: "flag" },
+    { field: "bulk1", label: "1st proof (fridge)", title: "1st proof", note: "(fridge)", kind: "flag" },
     { field: "shape", label: "Shape", kind: "flag" },
-    { field: "bulk2", label: "2nd bulk (hours)", kind: "count", step: 1, max: 72 },
+    { field: "bulk2", label: "2nd proof (room temp, hours)", title: "2nd proof", note: "(room temp)", kind: "count", step: 1, max: 72 },
+    { field: "proof", label: "Final proof (fridge)", title: "Final proof", note: "(fridge)", kind: "flag" },
     { field: "bake", label: "Bake", kind: "flag" }
   ];
   var bakeQueue = Promise.resolve();
@@ -1301,7 +1317,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   function progressOf(date, row) {
     var found = state.bakes.progress.find(function (p) { return p.date === date && p.loaf === row.key && p.batch === row.batch; });
     if (!found) {
-      found = { date: date, loaf: row.key, batch: row.batch, autolyse: false, ferment: "", folds: 0, bulk1: false, shape: false, bulk2: 0, bake: false };
+      found = { date: date, loaf: row.key, batch: row.batch, autolyse: false, ferment: "", folds: 0, bulk1: false, shape: false, bulk2: 0, proof: false, bake: false };
       state.bakes.progress.push(found);
     }
     return found;
@@ -1310,7 +1326,10 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   // Sets steps right away on the page, then saves them in order.
   function saveSteps(date, changes) {
     changes.forEach(function (change) { progressOf(date, change.row)[change.field] = change.value; });
+    // The row just changed lights up for a moment, to show where it landed.
+    state.bakeFlash = changes.length === 1 ? changes[0].row.key + "|" + changes[0].row.batch : null;
     renderBakes();
+    state.bakeFlash = null;
     var body = { date: date, changes: changes.map(function (change) { return { loaf: change.row.key, batch: change.row.batch, field: change.field, value: change.value }; }) };
     bakeQueue = bakeQueue.then(function () { return api("POST", "bakes/progress", body); }).catch(function (error) {
       if (error.message === "signed-out") return;
@@ -1662,7 +1681,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     if (rows.length) {
       var body = el("tbody", {}, ...rows.map(function (row) {
         var done = progressOf(date, row).bake;
-        return el("tr", { class: (done ? "done " : "") + (row.batch === 0 ? "first" : "") },
+        var flash = state.bakeFlash === row.key + "|" + row.batch;
+        return el("tr", { class: (done ? "done " : "") + (row.batch === 0 ? "first " : "") + (flash ? "flash" : "") },
           el("th", { scope: "row", class: "loaf" }, el("span", { text: row.name }), row.of > 1 ? el("small", { text: "Batch " + (row.batch + 1) + " of " + row.of }) : null),
           el("td", { class: "qty-cell", "data-label": "Qty" }, el("b", { text: String(row.quantity) })),
           ...BAKE_STEPS.map(function (step) { return stepCell(date, row, step); })
@@ -1675,7 +1695,12 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       )) : null;
       table = el("div", { class: "bake-scroll" }, el("table", { class: "bake-table" },
         el("thead", {}, el("tr", {}, el("th", { scope: "col", text: "Loaf" }), el("th", { scope: "col", text: "Qty" }),
-          ...BAKE_STEPS.map(function (step) { return el("th", { scope: "col", text: step.label }); }))),
+          ...BAKE_STEPS.map(function (step) {
+            // A note like "fridge" goes on its own line under the title.
+            return step.note
+              ? el("th", { scope: "col", "aria-label": step.label }, el("span", { text: step.title }), el("small", { class: "th-note", text: step.note }))
+              : el("th", { scope: "col", text: step.label });
+          }))),
         body, foot));
     }
 

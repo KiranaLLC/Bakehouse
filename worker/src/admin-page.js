@@ -1200,7 +1200,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     { field: "folds", label: "Stretch & folds", kind: "count", step: 1, max: 50 },
     { field: "bulk1", label: "1st bulk (fridge)", kind: "flag" },
     { field: "shape", label: "Shape", kind: "flag" },
-    { field: "bulk2", label: "2nd bulk (hours)", kind: "count", step: 0.5, max: 72 },
+    { field: "bulk2", label: "2nd bulk (hours)", kind: "count", step: 1, max: 72 },
     { field: "bake", label: "Bake", kind: "flag" }
   ];
   var bakeQueue = Promise.resolve();
@@ -1370,7 +1370,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       changes = rows.filter(function (row) { return !progressOf(date, row).ferment; }).map(function (row) { return { row: row, field: "ferment", value: time }; });
       if (!changes.length) return cell;
     } else {
-      label = step.field === "bulk2" ? "+½ h all" : "+1 all";
+      label = step.field === "bulk2" ? "+1 h all" : "+1 all";
       changes = rows.map(function (row) { return { row: row, field: step.field, value: Math.min(step.max, (Number(progressOf(date, row)[step.field]) || 0) + step.step) }; });
     }
     cell.append(el("button", { type: "button", class: "mini wide", text: label, onclick: function () { saveSteps(date, changes); } }));

@@ -417,7 +417,7 @@ the steps, about 3 days ahead of the order day:
 - Every loaf ordered for that day is listed in **batches of 2** (6 loaves
   make 3 batches of 2; 5 make 2, 2, 1), with a column per step:
   Autolyse, Ferment start (a time, or **Now**), Stretch & folds (a
-  count), 1st bulk (fridge), Shape, 2nd bulk (hours, in half hours),
+  count), 1st bulk (fridge), Shape, 2nd bulk (hours),
   Bake. **All batches** at the bottom ticks, starts or adds to every
   batch at once. On a phone each batch is a card.
 - **+ Add loaves** adds loaves that didn't come through the website:

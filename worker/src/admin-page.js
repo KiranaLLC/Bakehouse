@@ -412,6 +412,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .bake-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
   .bake-table th, .bake-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; white-space: nowrap; }
   .bake-table thead th { font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; background: white; white-space: normal; line-height: 1.25; }
+  .bake-table thead .th-note { display: block; font-size: .68rem; font-weight: 600; text-transform: none; letter-spacing: 0; }
   @media (min-width: 761px) { .bake-table th, .bake-table td { padding: 8px 6px; } .bake-table th.loaf, .bake-table thead th:first-child { padding-left: 12px; } .time-row .mini { padding: 0 6px; } }
   .bake-table th.loaf, .bake-table thead th:first-child { text-align: left; white-space: normal; min-width: 150px; }
   .bake-table th.loaf span { display: block; font-weight: 700; color: var(--deep-brown); }
@@ -1199,9 +1200,9 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     { field: "autolyse", label: "Autolyse", kind: "flag" },
     { field: "ferment", label: "Ferment start", kind: "time" },
     { field: "folds", label: "Stretch & folds", kind: "count", step: 1, max: 50 },
-    { field: "bulk1", label: "1st proof (fridge)", kind: "flag" },
+    { field: "bulk1", label: "1st proof (fridge)", title: "1st proof", note: "fridge", kind: "flag" },
     { field: "shape", label: "Shape", kind: "flag" },
-    { field: "bulk2", label: "2nd proof (hours)", kind: "count", step: 1, max: 72 },
+    { field: "bulk2", label: "2nd proof", kind: "count", step: 1, max: 72 },
     { field: "proof", label: "Final proof", kind: "flag" },
     { field: "bake", label: "Bake", kind: "flag" }
   ];
@@ -1677,7 +1678,12 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       )) : null;
       table = el("div", { class: "bake-scroll" }, el("table", { class: "bake-table" },
         el("thead", {}, el("tr", {}, el("th", { scope: "col", text: "Loaf" }), el("th", { scope: "col", text: "Qty" }),
-          ...BAKE_STEPS.map(function (step) { return el("th", { scope: "col", text: step.label }); }))),
+          ...BAKE_STEPS.map(function (step) {
+            // A note like "fridge" goes on its own line under the title.
+            return step.note
+              ? el("th", { scope: "col", "aria-label": step.label }, el("span", { text: step.title }), el("small", { class: "th-note", text: step.note }))
+              : el("th", { scope: "col", text: step.label });
+          }))),
         body, foot));
     }
 

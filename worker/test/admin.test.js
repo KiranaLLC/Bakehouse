@@ -81,7 +81,8 @@ async function fakeStripe(input, init = {}) {
 
   if (method === "GET" && url.pathname === "/v1/checkout/sessions") {
     assert.equal(params.get("status"), "complete");
-    assert.deepEqual(params.getAll("expand[0]").concat(params.getAll("expand[1]")), ["data.payment_intent", "data.customer"]);
+    // The open orders list needs payments and customers; the repeat-customer count doesn't.
+    if (params.has("created[gte]")) assert.deepEqual(params.getAll("expand[0]").concat(params.getAll("expand[1]")), ["data.payment_intent", "data.customer"]);
     const after = params.get("starting_after");
     let list = sessions.filter(({ status }) => status === "complete").reverse();
     if (after) list = list.slice(list.findIndex(({ id }) => id === after) + 1);
@@ -621,4 +622,24 @@ test("the orders page has its own icon", async () => {
     assert.equal(response.headers.get("Content-Type"), type);
     assert.ok((await response.arrayBuffer()).byteLength > 100);
   }
+});
+
+test("orders say whether it's a new customer or which order it is for them", async () => {
+  const hour = 3600, now = Math.floor(Date.now() / 1000);
+  const first = addOrder({ id: "cs_first", date: addDays(today, -30), delivered: true, created: now - 40 * 24 * hour });
+  first.customer_details.email = "Asha@Example.com";
+  const second = addOrder({ id: "cs_second", date: addDays(today, -10), delivered: true, created: now - 12 * 24 * hour });
+  second.customer_details.email = "someone-else@example.com";   // same phone, so the same customer
+  addOrder({ id: "cs_third", created: now - hour }).customer_details.email = "asha@example.com";
+  const stranger = addOrder({ id: "cs_new", name: "Ben Lee", created: now - 2 * hour });
+  stranger.metadata.customer_phone = "(415) 555-0123";
+  const cookie = await signIn();
+  const { orders } = (await call("GET", "/admin/api/orders", { cookie })).body;
+  const third = orders.find(order => order.id === "cs_third");
+  assert.equal(third.customerOrder, 3);
+  assert.equal(third.customerOrders, 3);
+  assert.equal(third.customerSince, first.created);
+  const ben = orders.find(order => order.id === "cs_new");
+  assert.equal(ben.customerOrder, 1);
+  assert.equal(ben.customerOrders, 1);
 });

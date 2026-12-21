@@ -408,6 +408,14 @@ that, editing them changes nothing (it's only used if the database can't be read
 Photos are shrunk in the browser before uploading (up to 1200px wide) and
 served by the checkout worker at `/api/menu/photo/<id>`.
 
+### Repeat customers
+
+Each order on the Calendar has a badge by the name: **New customer** on
+someone's first order, otherwise which order it is for them (**2nd
+order**, **5th order**), with "Ordering since …" and their total in the
+details. A customer is matched by email or by phone number, over every
+paid order and invoice in Stripe (counted every 5 minutes or so).
+
 ### Bakes
 
 The admin page's **Bakes** tab tracks each order day's loaves through

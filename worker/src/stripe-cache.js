@@ -22,6 +22,19 @@ export const STRIPE_CACHE_SECONDS = 30;
 
 let sessionsCache = null;   // { key, at, since, sessions }
 let invoicesCache = null;   // { key, at, since, invoices }
+let historyCache = null;    // { key, at, value }: every order, for repeat customers
+
+const HISTORY_SECONDS = 5 * 60;
+
+// Every paid order, for counting repeat customers: loaded by load(), kept 5 minutes.
+export async function cachedOrderHistory(env, load) {
+  if (historyCache && historyCache.key === cacheKey(env) && Date.now() - historyCache.at < HISTORY_SECONDS * 1000) {
+    return historyCache.value;
+  }
+  const value = await load();
+  historyCache = { key: cacheKey(env), at: Date.now(), value };
+  return value;
+}
 
 const cacheKey = env => env.STRIPE_SECRET_KEY || "";
 const isFresh = (entry, env) => entry && entry.key === cacheKey(env) && Date.now() - entry.at < STRIPE_CACHE_SECONDS * 1000;
@@ -57,6 +70,7 @@ export async function listInvoicesSince(env, stripe, status, since, { fresh = tr
 export function forgetStripeLists() {
   sessionsCache = null;
   invoicesCache = null;
+  historyCache = null;
 }
 
 async function listAll(env, stripe, path, params) {

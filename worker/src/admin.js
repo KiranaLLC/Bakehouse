@@ -26,6 +26,8 @@ sites, which Safari would block).
   GET  /admin/api/schedule                   the delivery schedule (usual days, days off, extra days)
   POST /admin/api/schedule                   { usualDays: [3, 4, 5], noticeDays, bookAheadDays }
   POST /admin/api/schedule/day               { date, delivering: true | false }
+  GET  /admin/api/customers                  everyone who's ordered: orders, loaves, spend, notes
+  POST /admin/api/customers/notes            { id, notes }: your notes on a customer
   GET  /admin/api/bakes                      loaves added by hand and each batch's progress
   POST /admin/api/bakes/loaves               { date, name, quantity }: add loaves to a bake
   POST /admin/api/bakes/loaves/<id>/remove   take added loaves off
@@ -61,6 +63,7 @@ import { NON_LOAF_LINES, invoiceLoafItems } from "./capacity.js";
 import { ADMIN_PAGE } from "./admin-page.js";
 import { iconResponse } from "./admin-icons.js";
 import { cachedOrderHistory } from "./stripe-cache.js";
+import { CustomerError, listCustomers, saveCustomerNotes } from "./customers.js";
 import { BakeError, addBakeLoaves, listBakes, removeBakeLoaves, renameBakeLoaves, saveBakeCounts, saveBakeProgress } from "./bakes.js";
 import {
   DropError,
@@ -150,6 +153,13 @@ export async function handleAdmin(request, env, { stripe }) {
       return json(await listOpenOrders(env, stripe));
     }
 
+    if (request.method === "GET" && path === "/admin/api/customers") {
+      return json(await listCustomers(env, await orderHistory(env, stripe), entry => historyItems(env, stripe, entry)));
+    }
+    if (request.method === "POST" && path === "/admin/api/customers/notes") {
+      return json(await saveCustomerNotes(env, await request.json().catch(() => ({}))));
+    }
+
     if (path.startsWith("/admin/api/bakes")) {
       const bakes = await handleBakeRoutes(request, path, env);
       if (bakes) return bakes;
@@ -208,7 +218,7 @@ export async function handleAdmin(request, env, { stripe }) {
 
   } catch (error) {
 
-    if (error instanceof DropError || error instanceof EmailError || error instanceof ScheduleError || error instanceof MenuError || error instanceof BakeError) {
+    if (error instanceof DropError || error instanceof EmailError || error instanceof ScheduleError || error instanceof MenuError || error instanceof BakeError || error instanceof CustomerError) {
       return json({ error: error.message }, 400);
     }
 
@@ -514,6 +524,13 @@ function orderHistory(env, stripe) {
   return cachedOrderHistory(env, () => loadOrderHistory(env, stripe));
 }
 
+/*
+  Every paid order and invoice, oldest details kept: who (email, phone,
+  name), when, how it went out, what it cost and its loaves. items is
+  null when it would take another Stripe call (an old order without its
+  items saved on it, an invoice with many lines); customers.js fills
+  those in.
+*/
 async function loadOrderHistory(env, stripe) {
   const orders = [];
   let startingAfter;
@@ -522,7 +539,20 @@ async function loadOrderHistory(env, stripe) {
     for (const session of page.data) {
       const paid = session.payment_status === "paid" || session.payment_status === "no_payment_required";
       if (!paid || !orderDate(session)) continue;
-      orders.push({ created: session.created, email: customerEmail(session.customer_details?.email), phone: customerPhone(session.metadata?.customer_phone) });
+      const metadata = session.metadata || {};
+      orders.push({
+        id: session.id,
+        kind: "checkout",
+        created: session.created,
+        date: orderDate(session),
+        fulfillment: isPickup(session) ? "pickup" : "delivery",
+        name: metadata.customer_name || session.customer_details?.name || "",
+        email: customerEmail(session.customer_details?.email),
+        phone: customerPhone(metadata.customer_phone),
+        phoneShown: metadata.customer_phone || "",
+        totalCents: session.amount_total || 0,
+        items: metadata.items ? await orderItems(session, env, stripe) : null
+      });
     }
     startingAfter = page.has_more ? page.data.at(-1).id : undefined;
   } while (startingAfter);
@@ -531,12 +561,35 @@ async function loadOrderHistory(env, stripe) {
     do {
       const page = await stripe(env, "GET", "/invoices", { limit: 100, status, starting_after: startingAfter });
       for (const invoice of page.data) {
-        orders.push({ created: invoice.created, email: customerEmail(invoice.customer_email), phone: customerPhone(invoice.customer_shipping?.phone || invoice.customer_phone) });
+        const phone = invoice.customer_shipping?.phone || invoice.customer_phone || "";
+        orders.push({
+          id: invoice.id,
+          kind: "invoice",
+          invoiceNumber: invoice.number || "",
+          unpaid: status !== "paid",
+          created: invoice.created,
+          date: /^\d{4}-\d{2}-\d{2}$/.test(invoice.metadata?.delivery_date || "") ? invoice.metadata.delivery_date : "",
+          fulfillment: invoice.metadata?.drop_id ? "pickup" : "delivery",
+          name: invoice.customer_shipping?.name || invoice.customer_name || "",
+          email: customerEmail(invoice.customer_email),
+          phone: customerPhone(phone),
+          phoneShown: phone,
+          totalCents: status === "paid" ? invoice.amount_paid || 0 : 0,
+          items: invoice.lines && !invoice.lines.has_more ? invoiceLoafItems(invoice.lines.data || []) : null
+        });
       }
       startingAfter = page.has_more ? page.data.at(-1).id : undefined;
     } while (startingAfter);
   }
   return orders;
+}
+
+// The loaves of an order whose history entry had none: from Stripe.
+async function historyItems(env, stripe, entry) {
+  if (entry.kind === "invoice") {
+    return invoiceLoafItems((await stripe(env, "GET", `/invoices/${entry.id}/lines`, { limit: 100 })).data);
+  }
+  return orderItems({ id: entry.id, metadata: {} }, env, stripe);
 }
 
 async function markRepeatCustomers(env, stripe, orders) {

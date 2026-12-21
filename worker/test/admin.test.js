@@ -643,3 +643,48 @@ test("orders say whether it's a new customer or which order it is for them", asy
   assert.equal(ben.customerOrder, 1);
   assert.equal(ben.customerOrders, 1);
 });
+
+test("the Customers page groups orders by email or phone, with loaves, spend and notes", async () => {
+  const hour = 3600, now = Math.floor(Date.now() / 1000);
+  const dbEnv = { ...env, DB: createFakeD1() };
+  addOrder({ id: "cs_one", items: "house_white:2", date: addDays(today, -30), delivered: true, created: now - 40 * 24 * hour }).amount_total = 2400;
+  // No items saved on this older order: its loaves come from Stripe's line items.
+  const older = addOrder({ id: "cs_two", date: addDays(today, -10), delivered: true, created: now - 12 * 24 * hour });
+  older.amount_total = 3600;
+  older.customer_details.email = "asha.new@example.com";   // same phone, so the same customer
+  lineItems.cs_two = [{ description: "House White", quantity: 1 }, { description: "Pesto", quantity: 2 }, { description: "Local delivery", quantity: 1 }];
+  const ben = addOrder({ id: "cs_ben", name: "Ben Lee", items: "pesto:1", created: now - hour });
+  ben.metadata.customer_phone = "(415) 555-0123";
+  ben.amount_total = 1500;
+
+  const cookie = await signIn();
+  const first = (await call("GET", "/admin/api/customers", { cookie, useEnv: dbEnv })).body;
+  assert.equal(first.ready, true);
+  assert.equal(first.customers.length, 2);
+  const asha = first.customers.find(c => c.name === "Asha Rao");
+  assert.equal(asha.stats.orders, 2);
+  assert.equal(asha.stats.spentCents, 6000);
+  assert.equal(asha.stats.averageCents, 3000);
+  assert.equal(asha.stats.loaves, 5);
+  assert.deepEqual(asha.stats.favourites.map(f => [f.name, f.quantity]), [["House White", 3], ["Pesto", 2]]);
+  assert.deepEqual(asha.emails.sort(), ["asha.new@example.com", "cs_one@example.com"]);
+  assert.equal(first.missing, 0);
+
+  const saved = await call("POST", "/admin/api/customers/notes", { cookie, useEnv: dbEnv, body: { id: asha.id, notes: "Gluten-curious. Leave by the side gate." } });
+  assert.equal(saved.status, 200);
+  delete lineItems.cs_two;   // kept from the first visit, not asked again
+  forgetStripeLists();
+  const again = (await call("GET", "/admin/api/customers", { cookie, useEnv: dbEnv })).body;
+  const ashaAgain = again.customers.find(c => c.name === "Asha Rao");
+  assert.equal(ashaAgain.notes, "Gluten-curious. Leave by the side gate.");
+  assert.equal(ashaAgain.stats.loaves, 5);
+  assert.equal(again.customers[0].name, "Ben Lee", "most recent first");
+
+  assert.equal((await call("POST", "/admin/api/customers/notes", { cookie, useEnv: dbEnv, body: { id: "nobody", notes: "x" } })).status, 400);
+  assert.equal((await call("POST", "/admin/api/customers/notes", { cookie, useEnv: dbEnv, body: { id: asha.id, notes: "x".repeat(5001) } })).status, 400);
+});
+
+test("the Customers page needs signing in", async () => {
+  assert.equal((await call("GET", "/admin/api/customers")).status, 401);
+  assert.equal((await call("POST", "/admin/api/customers/notes", { body: { id: "email:a@b.c", notes: "x" } })).status, 401);
+});

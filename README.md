@@ -416,6 +416,27 @@ order**, **5th order**), with "Ordering since …" and their total in the
 details. A customer is matched by email or by phone number, over every
 paid order and invoice in Stripe (counted every 5 minutes or so).
 
+### Customers
+
+The admin page's **Customers** tab lists everyone who has ordered, worked
+out from every paid order and invoice in Stripe. Orders with the same
+email or the same phone number count as one customer.
+
+- The list shows each customer's orders, loaves, total spent and last
+  order, with totals at the top. Search by name, email, phone or notes;
+  sort by most recent, most spent, most orders or name.
+- Click a customer for their page: what they've spent, orders, loaves,
+  average order, first and last order, deliveries vs pickups, their
+  favourite loaves, every order, and **Notes** (allergies, where to leave
+  deliveries, birthdays…), saved with **Save notes**.
+- "Spent" is what Stripe took for each order (loaves, delivery, tips),
+  before any refunds.
+
+Notes are kept in the pickup database (`customer_notes`). Older orders
+that don't carry their loaves are read from Stripe a few dozen at a time
+and kept (`order_items`), so the first visits may say some are still
+loading.
+
 ### Bakes
 
 The admin page's **Bakes** tab tracks each order day's loaves through

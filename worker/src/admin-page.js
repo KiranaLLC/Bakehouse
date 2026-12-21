@@ -508,6 +508,57 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     .bake-table .mini { min-width: 40px; height: 40px; }
     .date-chip { min-width: 74px; padding: 7px 8px; }
   }
+  /* Customers */
+  .customers-head h2 { margin: 0 0 12px; }
+  .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 0 0 14px; }
+  .stat { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; }
+  .stat b { font-size: 1.25rem; color: var(--deep-brown); }
+  .stat span { font-size: .78rem; color: var(--muted); }
+  .customer-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+  .customer-search { flex: 1 1 260px; font: inherit; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: white; }
+  .customer-search:focus { outline: none; border-color: var(--deep-brown); box-shadow: 0 0 0 3px rgba(77, 26, 0, .12); }
+  .customer-sort { font: inherit; font-weight: 600; padding: 9px 10px; border: 1.5px solid var(--line); border-radius: 12px; background: white; color: var(--ink); }
+  .customer-count { margin: 10px 0 0; font-size: .9rem; }
+  .customer-list { display: grid; gap: 8px; }
+  .customer-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; text-align: left; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; cursor: pointer; }
+  .customer-row:hover { border-color: var(--deep-brown); box-shadow: inset 4px 0 0 var(--deep-brown); }
+  .customer-row .who { display: grid; gap: 2px; min-width: 0; }
+  .customer-row .who b { color: var(--deep-brown); }
+  .customer-row .who small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .customer-row .note-snippet { color: var(--terracotta); }
+  .customer-row .nums { display: grid; grid-template-columns: repeat(4, minmax(64px, auto)); gap: 18px; text-align: right; }
+  .customer-row .nums span { display: grid; white-space: nowrap; }
+  .customer-page .stat-row { grid-template-columns: repeat(3, 1fr); }
+  .customer-row .nums small { color: var(--muted); font-size: .72rem; }
+  .customer-back { margin-bottom: 10px; }
+  .customer-page h2 { display: flex; align-items: center; gap: 4px; margin: 0; }
+  .customer-page .contact { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 14px; }
+  .customer-page .contact a { color: var(--terracotta); }
+  .customer-page h3 { margin: 0 0 10px; font-size: 1.05rem; color: var(--deep-brown); }
+  .customer-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .customer-cols .card { margin: 0; }
+  .customer-page > .card, .customer-cols { margin-bottom: 12px; }
+  .customer-notes { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: white; resize: vertical; }
+  .customer-notes:focus { outline: none; border-color: var(--deep-brown); box-shadow: 0 0 0 3px rgba(77, 26, 0, .12); }
+  .notes-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 8px; }
+  .fav-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .fav-list li { display: grid; grid-template-columns: minmax(110px, 40%) 1fr 32px; align-items: center; gap: 10px; }
+  .fav-name { font-weight: 600; }
+  .fav-bar { height: 10px; background: #efe6cc; border-radius: 999px; overflow: hidden; }
+  .fav-bar i { display: block; height: 100%; background: var(--terracotta); border-radius: 999px; }
+  .fav-list b { text-align: right; }
+  .table-scroll { overflow-x: auto; }
+  .customer-orders { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  .customer-orders th { text-align: left; font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .customer-orders td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .customer-orders .num { text-align: right; white-space: nowrap; }
+  .customer-orders .legend-count { white-space: nowrap; }
+  @media (max-width: 760px) {
+    .customer-row { flex-direction: column; align-items: stretch; }
+    .customer-row .nums { grid-template-columns: repeat(4, 1fr); text-align: left; gap: 8px; }
+    .customer-cols { grid-template-columns: 1fr; }
+    .customer-orders .ordered { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -522,6 +573,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     <button id="tab-calendar" type="button" role="tab" aria-selected="true">Calendar</button>
     <button id="tab-bakes" type="button" role="tab" aria-selected="false">Bakes</button>
     <button id="tab-past" type="button" role="tab" aria-selected="false">Past orders</button>
+    <button id="tab-customers" type="button" role="tab" aria-selected="false">Customers</button>
     <span class="sep" aria-hidden="true"></span>
     <button id="tab-menu" type="button" role="tab" aria-selected="false">Menu</button>
     <button id="tab-gifts" type="button" role="tab" aria-selected="false">Gift cards</button>
@@ -544,6 +596,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     <section id="calendar-view"></section>
     <section id="bakes-view" hidden></section>
     <section id="past-view" hidden></section>
+    <section id="customers-view" hidden></section>
     <section id="gifts-view" hidden></section>
     <section id="menu-view" hidden></section>
   </div>
@@ -555,7 +608,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <script>
 (function () {
 
-  var state = { orders: [], delivered: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, settingsOpen: false, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "", menu: null, menuError: "", menuEditing: null, menuNote: "", bakes: null, bakesError: "", bakeDate: null, bakesAdding: false, bakesNote: "", bakesRenaming: null, loaded: false };
+  var state = { orders: [], delivered: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, settingsOpen: false, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "", menu: null, menuError: "", menuEditing: null, menuNote: "", bakes: null, bakesError: "", bakeDate: null, bakesAdding: false, bakesNote: "", bakesRenaming: null, loaded: false, customers: null, customersError: "", customerOpen: null, customerQuery: "", customerSort: "recent" };
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -702,11 +755,12 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     if (state.gifts) loadGifts();
     if (state.menu) loadMenu();
     if (state.bakes) loadBakes();
+    if (state.customers) loadCustomers();
   });
 
   /* ---------- Tabs ---------- */
 
-  var TABS = ["calendar", "bakes", "past", "gifts", "menu"];
+  var TABS = ["calendar", "bakes", "past", "customers", "gifts", "menu"];
 
   function selectTab(tab) {
     state.tab = tab;
@@ -731,6 +785,10 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   $("tab-bakes").addEventListener("click", function () {
     selectTab("bakes");
     if (!state.bakes) loadBakes();
+  });
+  $("tab-customers").addEventListener("click", function () {
+    selectTab("customers");
+    if (!state.customers) loadCustomers();
   });
   $("tab-past").addEventListener("click", function () {
     selectTab("past");
@@ -773,6 +831,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     else if (state.tab === "gifts") renderGifts();
     else if (state.tab === "menu") renderMenu();
     else if (state.tab === "bakes") renderBakes();
+    else if (state.tab === "customers") renderCustomers();
     else renderCalendar();
   }
 
@@ -1239,6 +1298,178 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       el("div", { class: "part-buttons" }, button)
     );
     return el("div", {}, details, el("p", { id: "gift-done-note", class: "issue-done", role: "status", hidden: "hidden" }));
+  }
+
+  /* ---------- Customers ---------- */
+
+  // Everyone who's ordered: a list to search and sort, and each customer's
+  // page with their stats, favourite loaves, orders and your notes.
+
+  function loadCustomers() {
+    state.customersError = "";
+    return api("GET", "customers").then(function (data) {
+      state.customers = data;
+      if (state.tab === "customers") renderCustomers();
+    }).catch(function (error) {
+      if (error.message === "signed-out") return;
+      state.customersError = error.message;
+      if (state.tab === "customers") renderCustomers();
+    });
+  }
+
+  function customerName(customer) {
+    return customer.name || customer.emails[0] || customer.phones[0] || "(no name)";
+  }
+
+  function shortDay(seconds) {
+    return new Date(seconds * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  function renderCustomers() {
+    var view = $("customers-view");
+    if (state.customersError) {
+      view.replaceChildren(el("p", { class: "error", text: state.customersError }), el("button", { type: "button", text: "Try again", onclick: loadCustomers }));
+      return;
+    }
+    if (!state.customers) {
+      view.replaceChildren(el("p", { class: "empty", text: "Loading your customers… (the first time can take a little while)" }));
+      return;
+    }
+    if (!state.customers.ready) {
+      view.replaceChildren(el("p", { class: "empty", text: "Customer notes need the pickup database. See README, “Pickup drops”." }));
+      return;
+    }
+    var open = state.customerOpen && state.customers.customers.find(function (c) { return c.id === state.customerOpen; });
+    view.replaceChildren(open ? customerPage(open) : customersList());
+  }
+
+  var CUSTOMER_SORTS = {
+    recent: { label: "Most recent", by: function (a, b) { return b.stats.lastAt - a.stats.lastAt; } },
+    spent: { label: "Most spent", by: function (a, b) { return b.stats.spentCents - a.stats.spentCents; } },
+    orders: { label: "Most orders", by: function (a, b) { return b.stats.orders - a.stats.orders || b.stats.lastAt - a.stats.lastAt; } },
+    name: { label: "Name", by: function (a, b) { return customerName(a).localeCompare(customerName(b)); } }
+  };
+
+  function customersList() {
+    var all = state.customers.customers;
+    var search = el("input", { type: "search", class: "customer-search", placeholder: "Search by name, email, phone or notes", value: state.customerQuery, "aria-label": "Search customers" });
+    var sort = el("select", { class: "customer-sort", "aria-label": "Sort customers" }, ...Object.keys(CUSTOMER_SORTS).map(function (key) {
+      var option = el("option", { value: key, text: CUSTOMER_SORTS[key].label });
+      if (key === state.customerSort) option.selected = true;
+      return option;
+    }));
+    var list = el("div", { class: "customer-list" });
+    var countLine = el("p", { class: "muted customer-count" });
+
+    function draw() {
+      var q = state.customerQuery.trim().toLowerCase();
+      var digits = q.replace(/\D/g, "");
+      var shown = all.filter(function (c) {
+        if (!q) return true;
+        var text = [c.name, c.notes].concat(c.emails).join(" ").toLowerCase();
+        return text.indexOf(q) !== -1 || (digits.length >= 3 && c.phones.join(" ").replace(/\D/g, "").indexOf(digits) !== -1);
+      }).sort(CUSTOMER_SORTS[state.customerSort].by);
+      countLine.textContent = plural(shown.length, "customer") + (q ? " found" : "") + " · " + plural(all.filter(function (c) { return c.stats.orders > 1; }).length, "regular") + " (2 or more orders)";
+      list.replaceChildren(...(shown.length ? shown.map(customerRow) : [el("p", { class: "empty", text: "No customers match." })]));
+    }
+    search.addEventListener("input", function () { state.customerQuery = search.value; draw(); });
+    sort.addEventListener("change", function () { state.customerSort = sort.value; draw(); });
+    draw();
+
+    var totals = all.reduce(function (t, c) { t.spent += c.stats.spentCents; t.loaves += c.stats.loaves; return t; }, { spent: 0, loaves: 0 });
+    return el("div", {},
+      el("div", { class: "card customers-head" },
+        el("h2", { text: "Customers" }),
+        el("div", { class: "stat-row" },
+          statTile(String(all.length), "customers"),
+          statTile(String(all.filter(function (c) { return c.stats.orders > 1; }).length), "came back"),
+          statTile(money(totals.spent), "spent in all"),
+          statTile(String(totals.loaves), "loaves")),
+        el("div", { class: "customer-tools" }, search, sort),
+        countLine,
+        state.customers.missing ? el("p", { class: "hint", text: "Still reading the loaves of " + plural(state.customers.missing, "older order") + " from Stripe; refresh to fill in more." }) : null),
+      list);
+  }
+
+  function statTile(value, label) {
+    return el("div", { class: "stat" }, el("b", { text: value }), el("span", { text: label }));
+  }
+
+  function customerRow(c) {
+    var row = el("button", { type: "button", class: "customer-row" },
+      el("span", { class: "who" },
+        el("b", { text: customerName(c) }),
+        el("small", { text: [c.emails[0], c.phones[0]].filter(Boolean).join(" · ") }),
+        c.notes ? el("small", { class: "note-snippet", text: "✎ " + c.notes.split("\n")[0] }) : null),
+      el("span", { class: "nums" },
+        el("span", {}, el("b", { text: String(c.stats.orders) }), el("small", { text: c.stats.orders === 1 ? "order" : "orders" })),
+        el("span", {}, el("b", { text: String(c.stats.loaves) }), el("small", { text: c.stats.loaves === 1 ? "loaf" : "loaves" })),
+        el("span", {}, el("b", { text: money(c.stats.spentCents) }), el("small", { text: "spent" })),
+        el("span", { class: "last" }, el("b", { text: shortDay(c.stats.lastAt) }), el("small", { text: "last order" }))));
+    row.addEventListener("click", function () { state.customerOpen = c.id; renderCustomers(); window.scrollTo(0, 0); });
+    return row;
+  }
+
+  function customerPage(c) {
+    var back = el("button", { type: "button", class: "pill quiet", text: "‹ All customers", onclick: function () { state.customerOpen = null; renderCustomers(); } });
+    var s = c.stats;
+    var top = s.favourites[0] ? s.favourites[0].quantity : 1;
+
+    var notes = el("textarea", { class: "customer-notes", rows: "5", maxlength: "5000", placeholder: "Allergies, favourite loaves, where to leave deliveries, birthdays…", "aria-label": "Notes on " + customerName(c) });
+    notes.value = c.notes;
+    var status = el("span", { class: "muted save-status", text: c.notesUpdatedAt ? "Saved " + new Date(c.notesUpdatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "" });
+    var save = el("button", { type: "button", class: "pill go", text: "Save notes" });
+    save.disabled = true;
+    notes.addEventListener("input", function () { save.disabled = notes.value === c.notes; status.textContent = save.disabled ? status.textContent : "Not saved yet"; });
+    save.addEventListener("click", function () {
+      save.disabled = true;
+      status.textContent = "Saving…";
+      api("POST", "customers/notes", { id: c.id, notes: notes.value }).then(function (result) {
+        c.notes = result.notes;
+        c.notesUpdatedAt = result.notesUpdatedAt;
+        status.textContent = "Saved";
+      }).catch(function (e) {
+        if (e.message === "signed-out") return;
+        save.disabled = false;
+        status.textContent = "Couldn't save: " + e.message;
+      });
+    });
+
+    var history = el("table", { class: "customer-orders" },
+      el("thead", {}, el("tr", {}, el("th", { class: "ordered", text: "Ordered" }), el("th", { text: "For" }), el("th", { text: "Loaves" }), el("th", { class: "num", text: "Paid" }))),
+      el("tbody", {}, ...c.orders.map(function (o) {
+        return el("tr", {},
+          el("td", { class: "ordered", text: shortDay(o.created) }),
+          el("td", {}, el("span", { class: "count " + (o.fulfillment === "pickup" ? "by-pickup" : "by-delivery") + " legend-count" }, o.date ? shortDate(o.date) : (o.kind === "invoice" ? "Invoice" : "—"))),
+          el("td", { text: o.items ? (o.items.length ? describeItems(o.items) : "No loaves listed") : "Loading from Stripe…" }),
+          el("td", { class: "num", text: o.unpaid ? "Unpaid" : money(o.totalCents) }));
+      })));
+
+    return el("div", { class: "customer-page" },
+      el("div", { class: "customer-back" }, back),
+      el("div", { class: "card" },
+        el("h2", { text: customerName(c) }, s.orders === 1 ? el("span", { class: "badge new-customer", text: "New customer" }) : el("span", { class: "badge repeat", text: plural(s.orders, "order") })),
+        el("p", { class: "contact" }, ...c.emails.map(function (e) { return el("a", { href: "mailto:" + e, text: e }); }),
+          ...c.phones.map(function (p) { return el("a", { href: "tel:" + p.replace(/[^0-9+]/g, ""), text: p }); })),
+        el("div", { class: "stat-row" },
+          statTile(money(s.spentCents), "spent"),
+          statTile(String(s.orders), s.orders === 1 ? "order" : "orders"),
+          statTile(String(s.loaves), s.loaves === 1 ? "loaf" : "loaves"),
+          statTile(money(s.averageCents), "per order"),
+          statTile(shortDay(s.firstAt), "first order"),
+          statTile(shortDay(s.lastAt), "last order")),
+        el("p", { class: "muted", text: plural(s.deliveries, "delivery").replace("deliverys", "deliveries") + " · " + plural(s.pickups, "pickup") })),
+      el("div", { class: "customer-cols" },
+        el("div", { class: "card" },
+          el("h3", { text: "Notes" }), notes, el("div", { class: "notes-actions" }, status, save)),
+        el("div", { class: "card" },
+          el("h3", { text: "Favourite loaves" }),
+          s.favourites.length ? el("ul", { class: "fav-list" }, ...s.favourites.map(function (f) {
+            return el("li", {}, el("span", { class: "fav-name", text: f.name }),
+              el("span", { class: "fav-bar" }, el("i", { style: "width:" + Math.max(6, Math.round(f.quantity / top * 100)) + "%" })),
+              el("b", { text: String(f.quantity) }));
+          })) : el("p", { class: "muted", text: "No loaves recorded yet." }))),
+      el("div", { class: "card" }, el("h3", { text: "Orders" }), el("div", { class: "table-scroll" }, history)));
   }
 
   /* ---------- Bakes ---------- */

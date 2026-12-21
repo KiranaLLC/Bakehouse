@@ -118,6 +118,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .badge.invoice { color: var(--deep-brown); }
   .badge.unpaid { color: var(--terracotta); }
   .badge.pickup { color: var(--good); }
+  .badge.new-customer { color: white; background: var(--good); border-color: var(--good); }
+  .badge.repeat { color: white; background: var(--deep-brown); border-color: var(--deep-brown); }
   .badge.delivery { color: var(--terracotta); }
   .prep-part h4 .badge { margin-left: 0; }
 
@@ -760,6 +762,23 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     else renderCalendar();
   }
 
+  // "New customer" on someone's first order, otherwise "3rd order" and so on.
+  function customerBadge(order) {
+    if (!order.customerOrder) return null;
+    if (order.customerOrder === 1) return el("span", { class: "badge new-customer", text: "New customer" });
+    return el("span", { class: "badge repeat", text: ordinal(order.customerOrder) + " order" });
+  }
+
+  function ordinal(n) {
+    var tens = n % 100;
+    var suffix = tens >= 11 && tens <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th";
+    return n + suffix;
+  }
+
+  function sinceDate(seconds) {
+    return new Date(seconds * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  }
+
   function orderCard(order) {
     var details = el("dl", {},
       order.pickupWhen ? el("dt", { text: "Pickup" }) : null,
@@ -770,6 +789,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       order.phone ? el("dd", {}, el("a", { href: "tel:" + order.phone.replace(/[^0-9+]/g, ""), text: order.phone })) : null,
       order.email ? el("dt", { text: "Email" }) : null,
       order.email ? el("dd", { text: order.email }) : null,
+      order.customerOrder > 1 ? el("dt", { text: "Customer" }) : null,
+      order.customerOrder > 1 ? el("dd", { text: "Ordering since " + sinceDate(order.customerSince) + " · " + plural(order.customerOrders, "order") + " in all" }) : null,
       order.notes ? el("dt", { text: "Notes" }) : null,
       order.notes ? el("dd", { text: order.notes }) : null,
       order.kind === "moved" ? el("dt", { text: "Moved from" }) : null,
@@ -786,7 +807,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
         order.kind === "invoice" ? el("span", { class: "badge invoice", text: "Invoice" + (order.invoiceNumber ? " " + order.invoiceNumber : "") }) : null,
         order.fulfillment === "pickup" ? el("span", { class: "badge pickup", text: "Pickup" }) : null,
         order.kind === "moved" ? el("span", { class: "badge moved", text: "Moved" }) : null,
-        order.unpaid ? el("span", { class: "badge unpaid", text: "Unpaid" }) : null
+        order.unpaid ? el("span", { class: "badge unpaid", text: "Unpaid" }) : null,
+        customerBadge(order)
       ),
       order.loavesDelivered ? null : el("p", { class: "items", text: order.items.length ? describeItems(order.items) : "No loaves listed on this invoice" }),
       order.loavesDelivered ? el("p", { class: "part-note", text: "Partly " + (order.fulfillment === "pickup" ? "picked up" : "delivered") + ": " + order.loavesDelivered + " of " + order.loaves + " loaves" }) : null,

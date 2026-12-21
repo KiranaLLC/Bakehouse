@@ -60,6 +60,7 @@ import { bakeryTodayValue, formatDeliveryDate } from "../../delivery-rules.js";
 import { NON_LOAF_LINES, invoiceLoafItems } from "./capacity.js";
 import { ADMIN_PAGE } from "./admin-page.js";
 import { iconResponse } from "./admin-icons.js";
+import { cachedOrderHistory } from "./stripe-cache.js";
 import { BakeError, addBakeLoaves, listBakes, removeBakeLoaves, renameBakeLoaves, saveBakeCounts, saveBakeProgress } from "./bakes.js";
 import {
   DropError,
@@ -480,9 +481,85 @@ async function listOpenOrders(env, stripe) {
     for (const order of orders) order.emailedAt = log.get(`order:${order.id}`)?.sentAt || "";
   }
 
+  await markRepeatCustomers(env, stripe, orders);
+
   return { today, emailReady, contact: CONTACT, orders, prep: prepByDate(orders) };
 
 }
+
+/*
+==================================================
+REPEAT CUSTOMERS
+
+Each order says which order it is for that
+customer (1 = their first) and when they first
+ordered. A customer is matched by email or by
+phone number, over every paid order and invoice
+in Stripe. The list is kept for 5 minutes
+(stripe-cache.js).
+==================================================
+*/
+
+function customerEmail(email) {
+  return String(email || "").trim().toLowerCase();
+}
+
+// The last 10 digits, so +1 (650) 555-0100 and 6505550100 match.
+function customerPhone(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  return digits.length >= 7 ? digits.slice(-10) : "";
+}
+
+function orderHistory(env, stripe) {
+  return cachedOrderHistory(env, () => loadOrderHistory(env, stripe));
+}
+
+async function loadOrderHistory(env, stripe) {
+  const orders = [];
+  let startingAfter;
+  do {
+    const page = await stripe(env, "GET", "/checkout/sessions", { limit: 100, status: "complete", starting_after: startingAfter });
+    for (const session of page.data) {
+      const paid = session.payment_status === "paid" || session.payment_status === "no_payment_required";
+      if (!paid || !orderDate(session)) continue;
+      orders.push({ created: session.created, email: customerEmail(session.customer_details?.email), phone: customerPhone(session.metadata?.customer_phone) });
+    }
+    startingAfter = page.has_more ? page.data.at(-1).id : undefined;
+  } while (startingAfter);
+  for (const status of ["paid", "open"]) {
+    startingAfter = undefined;
+    do {
+      const page = await stripe(env, "GET", "/invoices", { limit: 100, status, starting_after: startingAfter });
+      for (const invoice of page.data) {
+        orders.push({ created: invoice.created, email: customerEmail(invoice.customer_email), phone: customerPhone(invoice.customer_shipping?.phone || invoice.customer_phone) });
+      }
+      startingAfter = page.has_more ? page.data.at(-1).id : undefined;
+    } while (startingAfter);
+  }
+  return orders;
+}
+
+async function markRepeatCustomers(env, stripe, orders) {
+  let history;
+  try {
+    history = await orderHistory(env, stripe);
+  } catch (error) {
+    console.error("Couldn't count repeat customers", error);
+    return;
+  }
+  for (const order of orders) {
+    if (order.kind === "moved") continue;
+    const email = customerEmail(order.email);
+    const phone = customerPhone(order.phone);
+    if (!email && !phone) continue;
+    const theirs = history.filter(past => (email && past.email === email) || (phone && past.phone === phone));
+    const before = theirs.filter(past => past.created < order.created);
+    order.customerOrder = before.length + 1;
+    order.customerOrders = Math.max(theirs.length, order.customerOrder);
+    order.customerSince = before.length ? Math.min(...before.map(past => past.created)) : order.created;
+  }
+}
+
 
 function isPickup(session) {
   return session.metadata?.fulfillment === "pickup";

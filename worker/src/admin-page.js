@@ -186,6 +186,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .month-blank { min-height: 1px; }
   .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .72rem; font-weight: 700; border-radius: 6px; padding: 1px 6px; }
   .tag.del { background: #e3f0e3; color: var(--good); }
+  .month-day .tag { font-size: .66rem; padding: 2px 5px; white-space: normal; line-height: 1.15; text-align: left; }
   .tag.pick { background: #dfe9f4; color: #2f5d8a; }
   .tag.extra { background: #fbefd9; color: var(--warn); }
   .tag.off { color: var(--muted); padding-left: 0; }
@@ -200,7 +201,20 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .live-chip.not { background: #ece6d6; color: var(--muted); }
   .month-legend .sw.outline { background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--good); border: 0; }
   .month-legend .sw.live { background: #e9f4e4; border-color: #9cc79a; }
-  .month-day .count { font-size: .75rem; margin-top: auto; }
+  /* Orders booked, at the foot of the day: a truck for deliveries, a bag for pickups. */
+  .month-day .counts { display: grid; gap: 1px; margin-top: auto; align-self: stretch; font-size: .74rem; line-height: 1.25; }
+  .month-day .kinds { display: flex; gap: 8px; }
+  .month-day .count { display: inline-flex; align-items: center; gap: 3px; color: var(--ink); }
+  .month-day .count b { font-weight: 800; font-size: .8rem; }
+  .month-day .count::before { content: ""; flex: 0 0 14px; height: 14px; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+  .month-day .count.by-delivery::before, .legend-count.by-delivery::before { color: var(--good); }
+  .month-day .count.by-pickup::before { color: #2f5d8a; }
+  .month-day .loaves { color: var(--muted); }
+  .legend-count { display: inline-flex; align-items: center; gap: 4px; }
+  .legend-count::before { content: ""; width: 14px; height: 14px; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+  .legend-count.by-pickup::before { color: #2f5d8a; }
+  .count.by-delivery { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 6a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v2h3.4a1 1 0 0 1 .8.4l2.6 3.4a1 1 0 0 1 .2.6V16a1 1 0 0 1-1 1h-1.1a3 3 0 0 1-5.8 0H9.9a3 3 0 0 1-5.8 0H3a1 1 0 0 1-1-1zm4 11a1 1 0 1 0 2 0 1 1 0 0 0-2 0zm10 0a1 1 0 1 0 2 0 1 1 0 0 0-2 0zm-1-7v3h5l-2.3-3z'/%3E%3C/svg%3E"); }
+  .count.by-pickup { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 7V6a4 4 0 0 1 8 0v1h3a1 1 0 0 1 1 .9l1 12A1 1 0 0 1 20 21H4a1 1 0 0 1-1-1.1l1-12A1 1 0 0 1 5 7zm2 0h4V6a2 2 0 0 0-4 0z'/%3E%3C/svg%3E"); }
   .month-day .dots { display: none; gap: 3px; margin-top: auto; }
   .month-day .dots i { width: 7px; height: 7px; border-radius: 50%; display: block; }
   .dots i.d { background: var(--good); } .dots i.p { background: #2f5d8a; } .dots i.o { background: var(--terracotta); }
@@ -243,7 +257,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     .cal-layout { grid-template-columns: 1fr; }
     .month-grid { gap: 4px; }
     .month-day { min-height: 50px; padding: 4px; align-items: center; }
-    .month-day .tag, .month-day .count, .live-badge { display: none; }
+    .month-day .tag, .month-day .counts, .live-badge { display: none; }
     .month-day .top { justify-content: center; }
     .month-day .dots { display: flex; }
     .month-legend .notify { margin-left: 0; }
@@ -2526,13 +2540,31 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       el("div", { class: "month-grid" }, ...cells),
       el("div", { class: "month-legend" },
         el("span", {}, el("span", { class: "sw live" }), "Live: customers can order for this day"),
+        el("span", { class: "count by-delivery legend-count" }, "Deliveries booked"),
+        el("span", { class: "count by-pickup legend-count" }, "Pickups booked"),
         el("span", {}, el("span", { class: "sw outline" }), "Not open to customers yet"),
-        el("span", {}, el("span", { class: "sw", style: "background:#dfe9f4" }), "Pickup"),
-        el("span", {}, el("span", { class: "sw", style: "background:#fbefd9" }), "Extra day"),
+        el("span", {}, el("span", { class: "sw", style: "background:#dfe9f4" }), "Pickup day"),
+        el("span", {}, el("span", { class: "sw", style: "background:#fbefd9" }), "Extra delivery day"),
         el("span", {}, el("span", { class: "sw", style: "background:repeating-linear-gradient(135deg,#f6efda,#f6efda 3px,#efe6cc 3px,#efe6cc 6px)" }), "Day off"),
         subscriberCount != null ? el("span", { class: "notify" }, plural(subscriberCount, "person").replace("persons", "people") + " on the notify list · ", listButton) : null
       )
     );
+  }
+
+  // The orders booked for a day: a truck and how many deliveries, a bag and
+  // how many pickups, then the loaves.
+  function orderLines(orders) {
+    if (!orders.length) return null;
+    var pickup = orders.filter(function (order) { return order.fulfillment === "pickup"; }).length;
+    var delivery = orders.length - pickup;
+    var said = [];
+    if (delivery) said.push(plural(delivery, "delivery").replace("deliverys", "deliveries"));
+    if (pickup) said.push(plural(pickup, "pickup"));
+    return el("span", { class: "counts", title: said.join(", ") + " booked" },
+      el("span", { class: "kinds" },
+        delivery ? el("span", { class: "count by-delivery" }, el("b", { text: String(delivery) })) : null,
+        pickup ? el("span", { class: "count by-pickup" }, el("b", { text: String(pickup) })) : null),
+      el("span", { class: "loaves", text: loavesText(loafCount(orders)) }));
   }
 
   function dayCell(date, n, now) {
@@ -2549,14 +2581,14 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     if (!past) {
       if (delivery.delivering) {
         var live = isLiveDelivery(date);
-        tags.push(el("span", { class: "tag " + (delivery.extra ? "extra" : "del") + (live ? "" : " later"), text: delivery.extra ? "Extra" : "Delivery" }));
+        tags.push(el("span", { class: "tag " + (delivery.extra ? "extra" : "del") + (live ? "" : " later"), }, delivery.extra ? "Extra" : "Delivery", el("span", { class: "day-word", text: " day" })));
         dots.push(el("i", { class: "d" + (live ? "" : " later") }));
       }
       if (delivery.off) tags.push(el("span", { class: "tag off", text: "Day off" }));
     }
     if (pickups.length) {
       var pickupLive = pickups.some(isLivePickup);
-      tags.push(el("span", { class: "tag pick" + (pickupLive ? "" : " later"), text: "Pickup" }));
+      tags.push(el("span", { class: "tag pick" + (pickupLive ? "" : " later") }, "Pickup", el("span", { class: "day-word", text: " day" })));
       dots.push(el("i", { class: "p" + (pickupLive ? "" : " later") }));
     }
     if (orders.length) dots.push(el("i", { class: "o" }));
@@ -2565,13 +2597,15 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     if (delivery.delivering) described.push((delivery.extra ? "extra delivery day" : "delivery") + (isLiveDelivery(date) ? ", open to customers" : ", not open to customers"));
     if (delivery.off) described.push("day off");
     if (pickups.length) described.push("pickup");
-    if (orders.length) described.push(plural(orders.length, "order"));
+    var pickupOrders = orders.filter(function (order) { return order.fulfillment === "pickup"; }).length;
+    if (orders.length - pickupOrders) described.push(plural(orders.length - pickupOrders, "delivery order"));
+    if (pickupOrders) described.push(plural(pickupOrders, "pickup order"));
 
     if (liveDay) described.push("live");
     var cell = el("button", { type: "button", class: classes, "aria-label": described.join(", "), "aria-pressed": String(date === state.chosenDate) },
       el("span", { class: "top" }, el("span", { class: "n", text: String(n) }), liveDay ? el("span", { class: "live-badge", text: "Live" }) : null),
       ...tags,
-      orders.length ? el("span", { class: "count", text: plural(orders.length, "order") + " · " + loavesText(loaves) }) : null,
+      orderLines(orders),
       el("span", { class: "dots" }, ...dots)
     );
     cell.addEventListener("click", function () {

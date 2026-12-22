@@ -287,6 +287,7 @@ export const API = Object.freeze({
   subscribe: "/api/subscribe",
   orderSummary: "/api/order-summary",
   calendar: "/api/calendar",
+  address: "/api/address",
   checkGiftCard: "/api/gift-cards/check"
 });
 

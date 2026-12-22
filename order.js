@@ -8,6 +8,7 @@ DELIVERY ORDERING SYSTEM
 import { API, BASE_INGREDIENTS, DELIVERY, DELIVERY_SERVICE, GIFT_CARDS, SERVICE_FEE, TIP } from "./macros.js";
 import { PRODUCTS, frameImage, isLimited, ribbonWords, setMenu } from "./menu.js";
 import { renderPastFlavours } from "./past-flavours.js";
+import { attachAddressSuggestions } from "./address-suggest.js";
 import {
   calculateDeliveryFee,
   calculateDiscount,
@@ -2193,6 +2194,18 @@ fields.deliveryDate.addEventListener("change", () => {
 loadCapacity();
 
 loadDrops();
+
+// Real addresses to pick from as people type, when Google Maps is chosen on the admin page.
+if (API.isConfigured) {
+  attachAddressSuggestions(fields.line1, `${API.origin}${API.address}`, address => {
+    fields.line1.value = address.line1;
+    if (address.line2 && !fields.line2.value.trim()) fields.line2.value = address.line2;
+    if (address.city) fields.city.value = address.city;
+    if (address.postalCode) fields.postalCode.value = address.postalCode;
+    [fields.line1, fields.line2, fields.city, fields.postalCode].forEach(field => field.dispatchEvent(new Event("input", { bubbles: true })));
+    if (isAddressComplete(getAddress())) checkAddress();
+  });
+}
 
 form.addEventListener(
   "submit",

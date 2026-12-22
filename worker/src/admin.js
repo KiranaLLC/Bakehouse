@@ -27,6 +27,9 @@ sites, which Safari would block).
   GET  /admin/api/schedule                   the delivery schedule (usual days, days off, extra days)
   POST /admin/api/schedule                   { usualDays: [3, 4, 5], noticeDays, bookAheadDays }
   POST /admin/api/schedule/day               { date, delivering: true | false }
+  GET  /admin/api/settings/address           which service looks addresses up (and whether Google's key is set)
+  POST /admin/api/settings/address           { provider: "osm" | "google" }
+  GET  /admin/api/address/suggest|place      address suggestions for the pickup form (Google Maps)
   GET  /admin/api/customers                  everyone who's ordered: orders, loaves, spend, notes
   POST /admin/api/customers/notes            { id, notes }: your notes on a customer
   GET  /admin/api/bakes                      loaves added by hand and each batch's progress
@@ -65,6 +68,7 @@ import { ADMIN_PAGE } from "./admin-page.js";
 import { iconResponse } from "./admin-icons.js";
 import { cachedOrderHistory } from "./stripe-cache.js";
 import { CustomerError, listCustomers, saveCustomerNotes } from "./customers.js";
+import { AddressSettingError, addressSettings, handleAddressRoute, saveAddressProvider } from "./address.js";
 import { BakeError, addBakeLoaves, listBakes, removeBakeLoaves, renameBakeLoaves, saveBakeCounts, saveBakeProgress } from "./bakes.js";
 import {
   DropError,
@@ -162,6 +166,15 @@ export async function handleAdmin(request, env, { stripe }) {
       return json(await saveCustomerNotes(env, await request.json().catch(() => ({}))));
     }
 
+    if (path === "/admin/api/settings/address") {
+      if (request.method === "GET") return json(await addressSettings(env));
+      if (request.method === "POST") return json(await saveAddressProvider(env, await request.json().catch(() => ({}))));
+    }
+    if (request.method === "GET" && path.startsWith("/admin/api/address/")) {
+      const result = await handleAddressRoute(env, url, "/admin/api/address");
+      if (result) return json(result);
+    }
+
     if (path.startsWith("/admin/api/bakes")) {
       const bakes = await handleBakeRoutes(request, path, env);
       if (bakes) return bakes;
@@ -220,7 +233,7 @@ export async function handleAdmin(request, env, { stripe }) {
 
   } catch (error) {
 
-    if (error instanceof DropError || error instanceof EmailError || error instanceof ScheduleError || error instanceof MenuError || error instanceof BakeError || error instanceof CustomerError) {
+    if (error instanceof DropError || error instanceof EmailError || error instanceof ScheduleError || error instanceof MenuError || error instanceof BakeError || error instanceof CustomerError || error instanceof AddressSettingError) {
       return json({ error: error.message }, 400);
     }
 

@@ -147,8 +147,51 @@ function renderOrderSummary(order) {
     delivery.append(document.createElement("br"), strong("Email: "), order.email);
   }
 
-  summary.replaceChildren(heading, ...rows, total, delivery, ...cards);
+  summary.replaceChildren(heading, ...rows, total, delivery, ...calendarButtons(order), ...cards);
   summary.hidden = false;
+}
+
+/*
+  Add to calendar: an .ics file from the worker (Apple Calendar, Outlook;
+  Safari on an iPhone offers "Add to Calendar"), with a reminder an hour
+  before, and a Google Calendar link.
+*/
+const CALENDAR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+
+function calendarButtons(order) {
+  const event = order.calendar;
+  if (!event || !sessionId) return [];
+  const pickup = order.fulfillment === "pickup";
+  const stamp = iso => iso.replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const google = new URL("https://calendar.google.com/calendar/render");
+  google.search = new URLSearchParams({
+    action: "TEMPLATE",
+    text: event.title,
+    dates: `${stamp(event.start)}/${stamp(event.end)}`,
+    location: event.location,
+    details: event.details
+  }).toString();
+
+  const button = (href, text, primary) => {
+    const a = link(href, "");
+    a.innerHTML = CALENDAR_ICON;
+    a.append(text);
+    if (primary) a.className = "primary";
+    return a;
+  };
+  const google_ = button(google.toString(), "Google Calendar");
+  google_.target = "_blank";
+  google_.rel = "noopener noreferrer";
+
+  const box = document.createElement("div");
+  box.className = "calendar-add";
+  const note = document.createElement("p");
+  note.textContent = pickup ? "Add your pickup to your calendar, with a reminder an hour before:" : "Add your delivery to your calendar, with a reminder an hour before:";
+  const buttons = document.createElement("div");
+  buttons.className = "calendar-buttons";
+  buttons.append(button(`${API.origin}${API.calendar}?session_id=${encodeURIComponent(sessionId)}`, "Apple / Outlook", true), google_);
+  box.append(note, buttons);
+  return [box];
 }
 
 /*

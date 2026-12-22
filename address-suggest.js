@@ -2,7 +2,7 @@
 ==================================================
 ADDRESS SUGGESTIONS (order page)
 
-When the admin page's Calendar › Address lookup is
+When the admin page's Settings › Address lookup is
 set to Google Maps, typing in Street address shows
 real addresses to pick from; picking one fills in
 the street, apartment, city and ZIP code. With

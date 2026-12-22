@@ -94,7 +94,7 @@ to it. Bookmark it on your phone. It has four tabs:
   Extra (an extra delivery day), Pickup or Day off, and its orders. Tap a day
   to see everything for it: a **Delivering / Day off** switch, its pickups
   (add, edit, cancel, copy customers' emails, show customers), what to bake,
-  and its orders. **Change** at the top sets the usual delivery days, when
+  and its orders. **Change** at the top opens the **Settings** tab, which sets the usual delivery days, when
   orders close (**Close orders (hours before)**, 72 to start: a delivery
   day closes that many hours before its 2 pm window, so Saturday closes
   Wednesday at 2 pm) and how far ahead customers can book. Changes show on the
@@ -422,7 +422,7 @@ paid order and invoice in Stripe (counted every 5 minutes or so).
 
 ### Address lookup
 
-The admin page's Calendar › **Change** has **Address lookup**:
+The admin page's **Settings** tab has **Address lookup**:
 
 - **OpenStreetMap** (to start): free. Checks how far a delivery address is.
   No suggestions while typing; its rules don't allow them.

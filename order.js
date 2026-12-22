@@ -37,6 +37,7 @@ const fields = {
   city: document.getElementById("address-city"),
   postalCode: document.getElementById("address-zip"),
   notes: document.getElementById("delivery-notes"),
+  pickupNotes: document.getElementById("pickup-notes"),
   deliveryDate: document.getElementById("delivery-date")
 };
 const ADDRESS_FIELDS = ["line1", "city", "postalCode"];
@@ -1242,7 +1243,7 @@ refreshes the page.
 ==================================================
 */
 
-const SAVED_FIELDS = ["name", "phone", "line1", "line2", "city", "postalCode", "notes", "deliveryDate"];
+const SAVED_FIELDS = ["name", "phone", "line1", "line2", "city", "postalCode", "notes", "pickupNotes", "deliveryDate"];
 
 function saveOrder() {
   try {
@@ -1651,6 +1652,7 @@ async function checkout(event) {
         dropId: Number(selectedDropId),
         items: getCartItems(),
         customer: { name: fields.name.value, phone: fields.phone.value },
+        notes: fields.pickupNotes.value,
         tipCents: getTipCents(calculateSubtotal(getCartItems())),
         discountCode: discount?.code,
         giftCode: giftCard?.code,

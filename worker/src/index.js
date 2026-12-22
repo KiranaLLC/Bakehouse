@@ -533,6 +533,7 @@ async function createPickupCheckoutSession(body, env, siteUrl) {
 
   const items = parseItems(body.items);
   const customer = parseCustomer(body.customer);
+  const notes = cleanText(body.notes, DELIVERY.notesMaxLength);
   const tipCents = parseTip(body.tipCents);
   const discount = body.discountCode ? findDiscount(body.discountCode, env) : null;
   const loafCount = countLoaves(items);
@@ -593,6 +594,8 @@ async function createPickupCheckoutSession(body, env, siteUrl) {
     pickup_date: drop.pickupDate,
     pickup_label: pickupWhen,
     pickup_location: location,
+    // Same key as a delivery's notes, so the orders page and emails show them.
+    delivery_notes: notes,
     loaf_count: String(loafCount),
     items: items.map(({ productId, quantity }) => `${productId}:${quantity}`).join(","),
     customer_name: customer.name,

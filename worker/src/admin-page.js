@@ -630,7 +630,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <script>
 (function () {
 
-  var state = { orders: [], delivered: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "", menu: null, menuError: "", menuEditing: null, menuNote: "", bakes: null, bakesError: "", bakeDate: null, bakesAdding: false, bakesNote: "", bakesRenaming: null, addressSettings: null, settingsNote: "", loaded: false, customers: null, customersError: "", customerOpen: null, customerQuery: "", customerSort: "recent" };
+  var state = { orders: [], delivered: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "", menu: null, menuError: "", menuEditing: null, menuNote: "", bakes: null, bakesError: "", bakeDate: null, bakesAdding: false, bakesNote: "", bakesRenaming: null, addressSettings: null, addressPick: null, addressSaved: false, settingsNote: "", loaded: false, customers: null, customersError: "", customerOpen: null, customerQuery: "", customerSort: "recent" };
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -796,7 +796,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   }
 
   $("tab-calendar").addEventListener("click", function () { selectTab("calendar"); });
-  $("tab-settings").addEventListener("click", function () { state.settingsNote = ""; selectTab("settings"); });
+  $("tab-settings").addEventListener("click", function () { state.settingsNote = ""; state.addressPick = null; state.addressSaved = false; selectTab("settings"); });
   $("tab-gifts").addEventListener("click", function () {
     selectTab("gifts");
     if (!state.gifts) loadGifts();
@@ -3221,28 +3221,48 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
         return;
       }
       var note = el("p", { class: "hint", role: "status" });
+      // Picking only selects; Save makes it live.
+      var picked = state.addressPick || a.provider;
+      var save = el("button", { type: "button", class: "pill go", text: "Save" });
+      save.disabled = picked === a.provider;
+      save.addEventListener("click", function () {
+        save.disabled = true;
+        note.textContent = "Saving…";
+        api("POST", "settings/address", { provider: picked }).then(function (result) {
+          state.addressSettings = result;
+          state.addressPick = null;
+          state.addressSaved = true;
+          draw();
+        }).catch(function (problem) {
+          if (problem.message === "signed-out") return;
+          save.disabled = false;
+          note.textContent = "Couldn't save: " + problem.message;
+        });
+      });
       function option(value, title, text) {
         var radio = el("input", { type: "radio", name: "address-provider", value: value });
-        radio.checked = a.provider === value;
+        radio.checked = picked === value;
         radio.addEventListener("change", function () {
           if (!radio.checked) return;
-          note.textContent = "Saving…";
-          api("POST", "settings/address", { provider: value }).then(function (result) { state.addressSettings = result; draw(); }).catch(function (problem) {
-            if (problem.message === "signed-out") return;
-            note.textContent = "Couldn't save: " + problem.message;
-          });
+          state.addressPick = value;
+          state.addressSaved = false;
+          draw();
         });
-        return el("label", { class: "provider" + (a.provider === value ? " on" : "") }, radio, el("span", {}, el("b", { text: title }), el("small", { text: text })));
+        return el("label", { class: "provider" + (picked === value ? " on" : "") }, radio, el("span", {}, el("b", { text: title }), el("small", { text: text })));
       }
-      note.textContent = a.provider === "google" && !a.googleKey
-        ? "Google Maps is chosen, but its key isn't set on the workers yet, so the site still uses OpenStreetMap. See README, “Address lookup”."
-        : a.active === "google" ? "Customers see address suggestions as they type." : "";
+      note.textContent = picked !== a.provider
+        ? "Not saved yet."
+        : a.provider === "google" && !a.googleKey
+          ? "Google Maps is chosen, but its key isn't set on the workers yet, so the site still uses OpenStreetMap. See README, “Address lookup”."
+          : state.addressSaved ? (a.active === "google" ? "Saved. Customers see address suggestions as they type." : "Saved. The site uses OpenStreetMap.")
+            : a.active === "google" ? "Customers see address suggestions as they type." : "";
       box.replaceChildren(
         el("h3", { text: "Address lookup" }),
         el("p", { class: "sub", text: "Used by the order page and this admin page." }),
         el("div", { class: "providers" },
           option("osm", "OpenStreetMap", "Free. Checks delivery distance; no suggestions while typing."),
           option("google", "Google Maps", "Suggests real addresses as people type, and checks delivery distance.")),
+        el("div", { class: "row-buttons" }, save),
         note);
     }
     draw();

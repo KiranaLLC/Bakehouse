@@ -176,6 +176,30 @@ async function saveAnnounceChoice(env, id, input) {
   }
 }
 
+/*
+  Delete a pickup, only if nobody has ever ordered
+  from it: no website order or invoice for it
+  (paid, or being paid right now), and no order
+  moved to or from it. Otherwise cancel it instead.
+*/
+export async function deleteDrop(env, stripe, id) {
+  const drop = await getDrop(env, id);
+  if (!drop) throw new DropError("That pickup doesn't exist any more. Refresh the page.");
+  const wanted = String(id);
+  const since = Math.floor(Math.min(Date.parse(drop.opensAt), Date.now()) / 1000) - CHECKOUT_HOLD_SECONDS;
+  const sessions = (await listSessionsSince(env, stripe, since, { fresh: true }))
+    .filter(session => session.metadata?.drop_id === wanted && (session.status === "open" || session.status === "complete"));
+  const invoices = (await listCapacityInvoices(env, stripe, { fresh: true })).filter(invoice => invoice.dropId === wanted);
+  // Orders moved away from it still name it on Stripe, so the sessions cover those.
+  const moves = (await listMoves(env)).filter(move => move.dropId === wanted);
+  if (sessions.length || invoices.length || moves.length) {
+    throw new DropError("This pickup has orders, so it can't be deleted. Cancel it instead.");
+  }
+  await env.DB.prepare("DELETE FROM drops WHERE id = ?1").bind(id).run();
+  await env.DB.prepare("DELETE FROM drop_settings WHERE drop_id = ?1").bind(id).run().catch(() => {});
+  return { ok: true };
+}
+
 export async function setDropCancelled(env, id, cancelled) {
   const row = await env.DB.prepare("UPDATE drops SET cancelled = ?2 WHERE id = ?1 RETURNING *").bind(id, cancelled ? 1 : 0).first();
   if (!row) throw new DropError("That drop doesn't exist.");

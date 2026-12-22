@@ -420,6 +420,41 @@ order**, **5th order**), with "Ordering since …" and their total in the
 details. A customer is matched by email or by phone number, over every
 paid order and invoice in Stripe (counted every 5 minutes or so).
 
+### Address lookup
+
+The admin page's Calendar › **Change** has **Address lookup**:
+
+- **OpenStreetMap** (to start): free. Checks how far a delivery address is.
+  No suggestions while typing; its rules don't allow them.
+- **Google Maps**: as customers type their street address on the order
+  page, real addresses drop down; picking one fills in street, apartment,
+  city and ZIP. The pickup form's **Address** gets the same. Google also
+  checks the delivery distance (if Google fails, OpenStreetMap still does).
+
+Google needs a key, kept on the workers (the pages never see it). Once:
+
+1. Go to https://console.cloud.google.com, make a project (e.g.
+   "Kirana Bakehouse") and add a billing account (Google asks for a card
+   even for the free allowance).
+2. **APIs & Services › Library**: enable **Places API (New)** and
+   **Geocoding API**.
+3. **APIs & Services › Credentials › Create credentials › API key**. Edit
+   it: under *API restrictions* choose **Restrict key** and tick those two
+   APIs. Leave *Application restrictions* as None (the workers call Google,
+   not browsers).
+4. To be safe on cost: **APIs & Services › Places API (New) › Quotas** and
+   lower the per-day requests (a few hundred is plenty), and set a budget
+   alert under **Billing › Budgets & alerts**.
+5. Give the key to both workers, from the `worker` folder:
+
+   ```
+   npx wrangler secret put GOOGLE_MAPS_API_KEY
+   npx wrangler secret put GOOGLE_MAPS_API_KEY --config wrangler.orders.toml
+   ```
+
+6. On the admin page choose **Google Maps**. Until the key is on both
+   workers it says so and the site stays on OpenStreetMap.
+
 ### Customers
 
 The admin page's **Customers** tab lists everyone who has ordered, worked

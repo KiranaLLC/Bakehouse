@@ -16,6 +16,7 @@ Runs on Cloudflare Workers. The website calls it to:
   POST /api/subscribe               join the "next drop" email list
   GET  /api/order-summary           details of a paid order, for the thank-you page
   GET  /api/calendar                that order as a calendar file (.ics), see calendar.js
+  GET  /api/address/config|suggest|place   address suggestions (Google Maps, when chosen), see address.js
   GET  /api/status                  is the worker set up correctly? (open it in a browser)
 
 And, once email is set up (README, "Emails"):
@@ -60,6 +61,7 @@ import { DropError, addSubscriber, confirmSubscriber, getDrop, getDropBookings, 
 import { dropStatus, formatMoment, formatPickupWhen } from "../../pickup-rules.js";
 import { getSchedule } from "./schedule.js";
 import { calendarEvent, icsResponse } from "./calendar.js";
+import { activeProvider, googleGeocode, handleAddressRoute } from "./address.js";
 import {
   CHECKOUT_HOLD_SECONDS,
   countLoaves,
@@ -118,7 +120,7 @@ export default {
       let result;
 
       if (request.method === "POST" && url.pathname === API.checkDelivery) {
-        result = await checkDelivery(await readJson(request));
+        result = await checkDelivery(await readJson(request), env);
       } else if (request.method === "POST" && url.pathname === API.checkDiscount) {
         result = findDiscount((await readJson(request)).code, env);
       } else if (request.method === "POST" && url.pathname === API.checkGiftCard) {
@@ -138,6 +140,9 @@ export default {
       } else if (request.method === "GET" && url.pathname === API.calendar) {
         // A calendar file, not JSON: opened straight from the thank-you page.
         return await getCalendarFile(url.searchParams.get("session_id"), env);
+      } else if (request.method === "GET" && url.pathname.startsWith(API.address + "/")) {
+        result = await handleAddressRoute(env, url, API.address);
+        if (!result) return json({ error: "Not found." }, 404, corsHeaders);
       } else if (request.method === "GET" && url.pathname === "/api/status") {
         result = await getStatus(env);
       } else {
@@ -224,11 +229,11 @@ DELIVERY AREA CHECK
 ==================================================
 */
 
-async function checkDelivery(body) {
+async function checkDelivery(body, env) {
 
   const address = parseAddress(body.address);
 
-  const { distanceMiles, zone } = await checkDeliveryArea(address);
+  const { distanceMiles, zone } = await checkDeliveryArea(address, env);
 
   if (!zone) {
     return { deliverable: false, distanceMiles, message: `This address is outside our ${DELIVERY_SERVICE.maxMiles}-mile delivery area.` };
@@ -267,7 +272,7 @@ async function createCheckoutSession(body, env, siteUrl) {
   const giftCardLines = parseGiftCardLines(body.giftCards);
   if (giftCardLines.length && !env.DB) throw new GiftCardError("Gift cards aren't available right now.");
 
-  const { distanceMiles, zone } = await checkDeliveryArea(address);
+  const { distanceMiles, zone } = await checkDeliveryArea(address, env);
 
   if (!zone) {
     throw new OrderValidationError(`Sorry, this address is about ${distanceMiles} miles away, outside our ${DELIVERY_SERVICE.maxMiles}-mile delivery area.`);
@@ -1196,9 +1201,9 @@ DELIVERY AREA
 ==================================================
 */
 
-async function checkDeliveryArea(address) {
+async function checkDeliveryArea(address, env = {}) {
   const origin = await getOriginCoordinates();
-  const destination = await geocodeAddress(address);
+  const destination = await findAddress(address, env);
   const distanceMiles = Number(calculateDistanceMiles(origin, destination).toFixed(1));
   return { distanceMiles, zone: findDeliveryZone(distanceMiles) };
 }
@@ -1206,6 +1211,23 @@ async function checkDeliveryArea(address) {
 async function getOriginCoordinates() {
   if (!originCoordinates) originCoordinates = await geocodeAddress(DELIVERY_SERVICE.originAddress);
   return originCoordinates;
+}
+
+/*
+  With Google Maps chosen (admin Calendar › Address
+  lookup), Google finds the address; if it can't or
+  fails, OpenStreetMap still does, as before.
+*/
+async function findAddress(address, env) {
+  if ((await activeProvider(env)) === "google") {
+    try {
+      const found = await googleGeocode(env, address, DELIVERY.state);
+      if (found) return found;
+    } catch (error) {
+      console.error("Google couldn't find the address; trying OpenStreetMap", error);
+    }
+  }
+  return geocodeAddress(address);
 }
 
 /*

@@ -168,6 +168,19 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .schedule-strip .sep { color: var(--line); }
   .pill { padding: 8px 14px; font: inherit; font-size: .9rem; font-weight: 600; border-radius: 999px; border: 1.5px solid var(--deep-brown); background: white; color: var(--deep-brown); cursor: pointer; text-decoration: none; }
   .pill.quiet { border-color: var(--line); color: var(--muted); }
+  .address-lookup { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .address-lookup h3 { margin: 0 0 2px; font-size: 1.05rem; color: var(--deep-brown); }
+  .address-lookup .providers { display: grid; gap: 8px; margin: 10px 0 6px; }
+  .address-lookup .provider { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: white; cursor: pointer; }
+  .address-lookup .provider.on { border-color: var(--deep-brown); background: #fbf6e6; }
+  .address-lookup .provider input { margin-top: 3px; accent-color: var(--deep-brown); }
+  .address-lookup .provider span { display: grid; gap: 2px; }
+  .address-lookup .provider small { color: var(--muted); }
+  .addr-suggest { position: relative; }
+  .addr-list { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 6px; list-style: none; background: white; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 28px rgba(42, 26, 16, .16); }
+  .addr-list li { display: grid; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+  .addr-list li small { color: var(--muted); }
+  .addr-list li.on, .addr-list li:hover { background: var(--cream); }
   .pill.quiet.danger { color: var(--terracotta); border-color: #e7b8a8; }
   .pill.good { border-color: var(--good); color: var(--good); }
   .pill.go { background: var(--terracotta); border-color: var(--terracotta); color: white; }
@@ -609,7 +622,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <script>
 (function () {
 
-  var state = { orders: [], delivered: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, settingsOpen: false, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "", menu: null, menuError: "", menuEditing: null, menuNote: "", bakes: null, bakesError: "", bakeDate: null, bakesAdding: false, bakesNote: "", bakesRenaming: null, loaded: false, customers: null, customersError: "", customerOpen: null, customerQuery: "", customerSort: "recent" };
+  var state = { orders: [], delivered: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, settingsOpen: false, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "", menu: null, menuError: "", menuEditing: null, menuNote: "", bakes: null, bakesError: "", bakeDate: null, bakesAdding: false, bakesNote: "", bakesRenaming: null, addressSettings: null, loaded: false, customers: null, customersError: "", customerOpen: null, customerQuery: "", customerSort: "recent" };
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -3104,8 +3117,111 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     return [
       el("h2", { text: "Delivery schedule" }),
       el("p", { class: "sub", text: "Your usual pattern. Change single days on the calendar." }),
-      form
+      form,
+      addressLookupSection()
     ];
+  }
+
+  /*
+    Address lookup: OpenStreetMap (free; finds the delivery distance) or
+    Google Maps (suggests real addresses as people type, on the order page
+    and the pickup form). Saved as soon as it's picked.
+  */
+  // Suggestions under an address field; picking one puts in the full address.
+  function attachAddressSuggest(input) {
+    api("GET", "address/config").then(function (config) {
+      if (config.provider !== "google" || !input.isConnected) return;
+      var wrap = el("div", { class: "addr-suggest" });
+      input.parentNode.insertBefore(wrap, input);
+      wrap.append(input);
+      var list = el("ul", { class: "addr-list", role: "listbox", hidden: "hidden" });
+      wrap.append(list);
+      input.setAttribute("autocomplete", "off");
+      var session = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      var timer, asked = 0, items = [], active = -1;
+      function close() { list.hidden = true; active = -1; }
+      function pick(item) {
+        close();
+        api("GET", "address/place?id=" + encodeURIComponent(item.id) + "&session=" + session).then(function (result) {
+          var a = result.address;
+          if (a) input.value = a.line1 + (a.line2 ? " " + a.line2 : "") + ", " + a.city + ", " + a.state + " " + a.postalCode;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        }).catch(function () {});
+        session = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      }
+      function mark() { Array.prototype.forEach.call(list.children, function (li, i) { li.classList.toggle("on", i === active); }); }
+      input.addEventListener("input", function (event) {
+        if (!event.isTrusted) return;
+        clearTimeout(timer);
+        var q = input.value.trim();
+        if (q.length < 3) { close(); return; }
+        timer = setTimeout(function () {
+          var mine = ++asked;
+          api("GET", "address/suggest?q=" + encodeURIComponent(q) + "&session=" + session).then(function (result) {
+            if (mine !== asked || document.activeElement !== input) return;
+            items = result.suggestions || [];
+            list.replaceChildren(...items.map(function (item) {
+              var li = el("li", { role: "option" }, el("b", { text: item.main }), el("small", { text: item.secondary }));
+              li.addEventListener("mousedown", function (e) { e.preventDefault(); });
+              li.addEventListener("click", function () { pick(item); });
+              return li;
+            }));
+            list.hidden = !items.length;
+            active = -1;
+          }).catch(close);
+        }, 220);
+      });
+      input.addEventListener("keydown", function (event) {
+        if (list.hidden) return;
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          active = event.key === "ArrowDown" ? Math.min(items.length - 1, active + 1) : Math.max(0, active - 1);
+          mark();
+        } else if (event.key === "Enter" && active >= 0) { event.preventDefault(); pick(items[active]); }
+        else if (event.key === "Escape") close();
+      });
+      input.addEventListener("blur", close);
+    }).catch(function () {});
+  }
+
+  function addressLookupSection() {
+    var box = el("div", { class: "address-lookup" });
+    function draw() {
+      var a = state.addressSettings;
+      if (!a) {
+        box.replaceChildren(el("h3", { text: "Address lookup" }), el("p", { class: "hint", text: "Loading…" }));
+        api("GET", "settings/address").then(function (result) { state.addressSettings = result; draw(); }).catch(function (problem) {
+          if (problem.message !== "signed-out") box.replaceChildren(el("h3", { text: "Address lookup" }), el("p", { class: "error", text: problem.message }));
+        });
+        return;
+      }
+      var note = el("p", { class: "hint", role: "status" });
+      function option(value, title, text) {
+        var radio = el("input", { type: "radio", name: "address-provider", value: value });
+        radio.checked = a.provider === value;
+        radio.addEventListener("change", function () {
+          if (!radio.checked) return;
+          note.textContent = "Saving…";
+          api("POST", "settings/address", { provider: value }).then(function (result) { state.addressSettings = result; draw(); }).catch(function (problem) {
+            if (problem.message === "signed-out") return;
+            note.textContent = "Couldn't save: " + problem.message;
+          });
+        });
+        return el("label", { class: "provider" + (a.provider === value ? " on" : "") }, radio, el("span", {}, el("b", { text: title }), el("small", { text: text })));
+      }
+      note.textContent = a.provider === "google" && !a.googleKey
+        ? "Google Maps is chosen, but its key isn't set on the workers yet, so the site still uses OpenStreetMap. See README, “Address lookup”."
+        : a.active === "google" ? "Customers see address suggestions as they type." : "";
+      box.replaceChildren(
+        el("h3", { text: "Address lookup" }),
+        el("p", { class: "sub", text: "Used by the order page and this admin page." }),
+        el("div", { class: "providers" },
+          option("osm", "OpenStreetMap", "Free. Checks delivery distance; no suggestions while typing."),
+          option("google", "Google Maps", "Suggests real addresses as people type, and checks delivery distance.")),
+        note);
+    }
+    draw();
+    return box;
   }
 
   /* ---------- Delivering ---------- */
@@ -3208,6 +3324,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     var closesTouched = Boolean(drop);
     f.closes.addEventListener("input", function () { closesTouched = true; });
     var followClose = function () { if (!closesTouched && f.date.value && f.start.value) f.closes.value = closesDefault(f.date.value, f.start.value); };
+    // Real addresses to pick from, when Google Maps is chosen (Calendar › Change › Address lookup).
+    setTimeout(function () { attachAddressSuggest(f.address); }, 0);
     f.date.addEventListener("change", followClose);
     f.start.addEventListener("change", followClose);
 

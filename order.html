@@ -1891,6 +1891,14 @@
 
     }
 
+    /* Address suggestions (Google Maps, when chosen on the admin page). */
+    .address-suggest { position: relative; }
+    .address-suggestions { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; margin: 6px 0 0; padding: 6px; list-style: none; background: #fffdf6; border: 1px solid var(--deep-brown); border-radius: 12px; box-shadow: 0 12px 28px rgba(42, 26, 16, 0.18); }
+    .address-suggestions li[role="option"] { display: grid; gap: 1px; padding: 10px 12px; border-radius: 8px; cursor: pointer; line-height: 1.3; }
+    .address-suggestions li[role="option"] strong { font-weight: 600; color: var(--deep-brown); }
+    .address-suggestions li[role="option"] span { font-size: 0.85rem; color: #6d6d6d; }
+    .address-suggestions li.is-active, .address-suggestions li[role="option"]:hover { background: #f3e6cc; }
+    .address-suggestions-credit { padding: 6px 12px 2px; font-size: 0.72rem; color: #8a8a8a; text-align: right; }
   </style>
 </head>
 
@@ -2405,15 +2413,16 @@
 <script type="importmap">
   {
     "imports": {
-      "./macros.js": "./macros.js?v=20261222b",
+      "./macros.js": "./macros.js?v=20261222c",
       "./menu.js": "./menu.js?v=20261215b",
       "./past-flavours.js": "./past-flavours.js?v=20261215b",
       "./delivery-rules.js": "./delivery-rules.js?v=20261222a",
-      "./pickup-rules.js": "./pickup-rules.js?v=20261215b"
+      "./pickup-rules.js": "./pickup-rules.js?v=20261215b",
+      "./address-suggest.js": "./address-suggest.js?v=20261222a"
     }
   }
 </script>
-<script type="module" src="./order.js?v=20261222a"></script>
+<script type="module" src="./order.js?v=20261222b"></script>
 
 </body>
 

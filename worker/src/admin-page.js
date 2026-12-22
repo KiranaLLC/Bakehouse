@@ -168,6 +168,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .schedule-strip .sep { color: var(--line); }
   .pill { padding: 8px 14px; font: inherit; font-size: .9rem; font-weight: 600; border-radius: 999px; border: 1.5px solid var(--deep-brown); background: white; color: var(--deep-brown); cursor: pointer; text-decoration: none; }
   .pill.quiet { border-color: var(--line); color: var(--muted); }
+  .pill.quiet.danger { color: var(--terracotta); border-color: #e7b8a8; }
   .pill.good { border-color: var(--good); color: var(--good); }
   .pill.go { background: var(--terracotta); border-color: var(--terracotta); color: white; }
   .pill:disabled { opacity: .6; cursor: default; }
@@ -3014,8 +3015,19 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     var share = drop.loafLimit ? Math.min(100, Math.round(drop.booked / drop.loafLimit * 100)) : 0;
     var edit = el("button", { class: "pill quiet", type: "button", text: "Edit" });
     edit.addEventListener("click", function () { state.editing = drop.id; render(); });
-    var cancel = el("button", { class: "pill quiet", type: "button", text: drop.cancelled ? "Restore pickup" : "Cancel pickup" });
-    cancel.addEventListener("click", function () {
+    // Nobody has ordered: it can be deleted outright (the server checks again).
+    var noOrders = !drop.booked && !(drop.customers || []).length;
+    var remove = noOrders ? el("button", { class: "pill quiet danger", type: "button", text: "Delete pickup" }) : null;
+    if (remove) remove.addEventListener("click", function () {
+      if (!window.confirm("Delete this pickup? It will be gone from the calendar and the order page. This can’t be undone.")) return;
+      remove.disabled = true;
+      api("POST", "drops/" + drop.id + "/delete").then(reloadDrops).catch(function (error) {
+        remove.disabled = false;
+        if (error.message !== "signed-out") alertInCard(remove, error.message);
+      });
+    });
+    var cancel = drop.cancelled || !noOrders ? el("button", { class: "pill quiet", type: "button", text: drop.cancelled ? "Restore pickup" : "Cancel pickup" }) : null;
+    if (cancel) cancel.addEventListener("click", function () {
       if (!drop.cancelled && drop.booked && !window.confirm("Cancel this pickup? Customers can no longer order from it. The " + loavesText(drop.booked) + " already booked stay on the orders list.")) return;
       cancel.disabled = true;
       api("POST", "drops/" + drop.id + "/cancel", { cancelled: !drop.cancelled }).then(reloadDrops).catch(function (error) {
@@ -3035,7 +3047,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       el("p", { class: "where", text: drop.locationAddress + " · " + opensLine }),
       drop.cancelled ? null : el("div", { class: "meter", "aria-hidden": "true" }, el("span", { style: "width:" + share + "%" })),
       drop.cancelled ? null : el("p", { class: "where", text: drop.booked + " of " + drop.loafLimit + " loaves booked" }),
-      el("div", { class: "row-buttons" }, copy, edit, cancel),
+      el("div", { class: "row-buttons" }, copy, edit, cancel, remove),
       customerList(drop)
     );
   }

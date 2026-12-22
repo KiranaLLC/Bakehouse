@@ -731,3 +731,20 @@ test("a paid order can be added to a calendar, at the pickup's own times, with a
   const unknown = await checkoutWorker.fetch(new Request("https://kirana-checkout.example.workers.dev/api/calendar?session_id=cs_test_nope"), env);
   assert.equal(unknown.status, 404);
 });
+
+test("a pickup nobody ordered from can be deleted; one with orders can't", async () => {
+  const empty = await makeDrop();
+  const gone = await callOrders("POST", `/admin/api/drops/${empty.id}/delete`);
+  assert.equal(gone.status, 200);
+  const list = (await callOrders("GET", "/admin/api/drops")).body.drops;
+  assert.ok(!list.some(drop => drop.id === empty.id));
+
+  const busy = await makeDrop();
+  paidPickup(busy.id, 1);
+  const refused = await callOrders("POST", `/admin/api/drops/${busy.id}/delete`);
+  assert.equal(refused.status, 400);
+  assert.match(refused.body.error, /has orders/);
+  assert.ok((await callOrders("GET", "/admin/api/drops")).body.drops.some(drop => drop.id === busy.id));
+
+  assert.equal((await callOrders("POST", "/admin/api/drops/99999/delete")).status, 400);
+});

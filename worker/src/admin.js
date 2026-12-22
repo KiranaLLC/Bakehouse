@@ -23,6 +23,7 @@ sites, which Safari would block).
   POST /admin/api/drops                      create a drop
   POST /admin/api/drops/<id>                 change a drop
   POST /admin/api/drops/<id>/cancel          { cancelled: true | false }
+  POST /admin/api/drops/<id>/delete          delete a pickup nobody has ordered from
   GET  /admin/api/schedule                   the delivery schedule (usual days, days off, extra days)
   POST /admin/api/schedule                   { usualDays: [3, 4, 5], noticeDays, bookAheadDays }
   POST /admin/api/schedule/day               { date, delivering: true | false }
@@ -77,6 +78,7 @@ import {
   listSubscribers,
   logEmail,
   removeSubscriber,
+  deleteDrop,
   setDropCancelled,
   updateDrop
 } from "./drops.js";
@@ -1372,6 +1374,11 @@ async function handleDropRoutes(request, path, env, stripe) {
 
   if (request.method === "POST" && path === "/admin/api/drops") {
     return json({ drop: await createDrop(env, body) });
+  }
+
+  const deleteMatch = path.match(/^\/admin\/api\/drops\/(\d+)\/delete$/);
+  if (request.method === "POST" && deleteMatch) {
+    return json(await deleteDrop(env, stripe, Number(deleteMatch[1])));
   }
 
   const cancelMatch = path.match(/^\/admin\/api\/drops\/(\d+)\/cancel$/);

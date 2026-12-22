@@ -47,7 +47,13 @@ export function formatDeliveryDate(value) {
     { usualDays: [3, 4, 5],          // Sunday = 0 … Saturday = 6
       offDates: ["2026-12-11", …],   // no delivery, even if usual
       extraDates: ["2026-12-19", …], // delivery, even if not usual
-      noticeDays: 3, bookAheadDays: 15 }
+      closeHours: 72, bookAheadDays: 15 }
+
+  closeHours: ordering for a day closes this many
+  hours before its delivery window starts
+  (DELIVERY.windowStart). noticeDays is worked out
+  from it: the days from today to the first day
+  that could still be open.
 */
 export function defaultSchedule() {
   const offDates = [];
@@ -60,9 +66,46 @@ export function defaultSchedule() {
     usualDays: [0, 1, 2, 3, 4, 5, 6].filter(day => !DELIVERY.unavailableDays.includes(day)),
     offDates,
     extraDates: [],
-    noticeDays: DELIVERY.firstAvailableOffsetDays,
+    closeHours: DELIVERY.closeHoursBefore,
+    windowStart: DELIVERY.windowStart,
+    noticeDays: noticeDaysFor(DELIVERY.closeHoursBefore),
     bookAheadDays: DELIVERY.bookingWindowDays
   };
+}
+
+export function noticeDaysFor(closeHours) {
+  return Math.ceil(closeHours / 24);
+}
+
+/*
+==================================================
+CLOSING TIMES
+==================================================
+*/
+
+// "2026-12-26", "14:00", 72 → "2026-12-23T14:00": the wall-clock time that
+// many hours before (in the bakery's time zone, as customers read it).
+export function closesBefore(date, time, hours) {
+  const [h, m] = time.split(":").map(Number);
+  const at = new Date(Date.parse(`${date}T00:00:00Z`) + ((h * 60 + m) - hours * 60) * 60000);
+  return at.toISOString().slice(0, 16);
+}
+
+// "2026-12-23T14:00" in the bakery's time zone → that moment, in ms.
+export function bakeryTimeToMs(local) {
+  const guess = Date.parse(`${local}:00Z`);
+  const offset = at => {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: DELIVERY.timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+      .formatToParts(at).map(({ type, value }) => [type, value]));
+    return Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second) - at;
+  };
+  const first = guess - offset(guess);
+  return guess - offset(first);
+}
+
+// When ordering for a delivery day closes, in ms.
+export function deliveryClosesAt(value, schedule = DEFAULT_SCHEDULE) {
+  return bakeryTimeToMs(closesBefore(value, DELIVERY.windowStart, schedule.closeHours ?? schedule.noticeDays * 24));
 }
 
 const DEFAULT_SCHEDULE = defaultSchedule();
@@ -76,7 +119,7 @@ export function isDeliveryDay(value, schedule = DEFAULT_SCHEDULE) {
 
 // The furthest ahead of today a customer can book, in days.
 export function deliveryLookaheadDays(schedule = DEFAULT_SCHEDULE) {
-  return schedule.noticeDays + schedule.bookAheadDays;
+  return noticeDaysFor(schedule.closeHours ?? schedule.noticeDays * 24) + schedule.bookAheadDays;
 }
 
 /**
@@ -85,10 +128,14 @@ export function deliveryLookaheadDays(schedule = DEFAULT_SCHEDULE) {
 export function getDeliveryDates(now = new Date(), schedule = DEFAULT_SCHEDULE) {
   const today = bakeryToday(now);
   const dates = [];
+  const notice = noticeDaysFor(schedule.closeHours ?? schedule.noticeDays * 24);
 
-  for (let offset = schedule.noticeDays; offset < schedule.noticeDays + schedule.bookAheadDays; offset++) {
+  // From today, a day is open until its closing time; the last is "book up to" days past the notice.
+  for (let offset = 0; offset < notice + schedule.bookAheadDays; offset++) {
     const value = new Date(today + offset * MS_PER_DAY).toISOString().slice(0, 10);
-    if (isDeliveryDay(value, schedule)) dates.push({ value, label: formatDeliveryDate(value) });
+    if (isDeliveryDay(value, schedule) && now.getTime() < deliveryClosesAt(value, schedule)) {
+      dates.push({ value, label: formatDeliveryDate(value) });
+    }
   }
 
   return dates;

@@ -56,7 +56,7 @@ the list.
 ==================================================
 */
 
-import { CONTACT, PICKUP } from "../../macros.js";
+import { CONTACT, DELIVERY, PICKUP } from "../../macros.js";
 import { productName } from "../../menu.js";
 import { bakeryTodayValue, formatDeliveryDate } from "../../delivery-rules.js";
 import { NON_LOAF_LINES, invoiceLoafItems } from "./capacity.js";
@@ -82,7 +82,7 @@ import {
 } from "./drops.js";
 import { EmailError, canEmail, deliveredEmail, firstName, pickupReadyEmail, sendEmail } from "./email.js";
 import { announceDrop, announceKey, customersByDrop, placeLines, remindDrop, remindKey } from "./email-flows.js";
-import { dropStatus, weekdayBefore, formatMoment, formatPickupWhen, utcToLocal } from "../../pickup-rules.js";
+import { dropStatus, formatMoment, formatPickupWhen, utcToLocal } from "../../pickup-rules.js";
 import { GiftCardError, createGiftCard, getGiftCard, listGiftCards, setGiftCardCancelled } from "./gift-cards.js";
 import { emailGiftCard } from "./gift-orders.js";
 import { canEmail as canSendEmail } from "./email.js";
@@ -1420,7 +1420,7 @@ async function listAdminDrops(env, stripe) {
   const clock = { today, nowLocal: `${today}T${nowTime}`, nextSaturday: nextWeekday(today, 6), orderPageUrl: ORDER_PAGE_URL };
 
   if (!hasDatabase(env)) {
-    return { databaseReady: false, drops: [], subscriberCount: 0, defaults: PICKUP.defaults, ...clock };
+    return { databaseReady: false, drops: [], subscriberCount: 0, defaults: { ...PICKUP.defaults, closeHours: DELIVERY.closeHoursBefore }, ...clock };
   }
 
   const fromDate = new Date(Date.parse(`${bakeryTodayValue()}T00:00:00Z`) - DROPS_LOOKBACK_DAYS * 864e5).toISOString().slice(0, 10);
@@ -1437,7 +1437,8 @@ async function listAdminDrops(env, stripe) {
   return {
     databaseReady: true,
     emailReady,
-    defaults: PICKUP.defaults,
+    // A new pickup closes the schedule's "close orders" hours before it starts.
+    defaults: { ...PICKUP.defaults, closeHours: (await getSchedule(env)).closeHours },
     ...clock,
     subscriberCount: subscribers.length,
     // For the "a new drop is open" email (sent as BCC).
@@ -1456,9 +1457,7 @@ async function listAdminDrops(env, stripe) {
         announce: !quiet.has(drop.id),
         announced: log.get(announceKey(drop)) || null,
         reminded: log.get(remindKey(drop)) || null,
-        customers: customers.get(String(drop.id)) || [],
-        // Default closing for this drop's date, used when its date changes in the form.
-        defaultCloseLocal: `${weekdayBefore(drop.pickupDate, PICKUP.defaults.closesWeekday)}T${PICKUP.defaults.closesAt}`
+        customers: customers.get(String(drop.id)) || []
       };
     })
   };

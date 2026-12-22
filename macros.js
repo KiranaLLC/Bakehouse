@@ -38,11 +38,9 @@ export const PICKUP = Object.freeze({
     notes: "Meet us in the outdoor seating area at Verve.",
     windowStart: "14:00",
     windowEnd: "15:00",
-    loafLimit: 20,
-    // Ordering closes on the last Wednesday before pickup, at this time.
-    // closesWeekday: 0 = Sunday, 1 = Monday, ... 3 = Wednesday, 6 = Saturday.
-    closesWeekday: 3,
-    closesAt: "20:00"
+    loafLimit: 20
+    // Ordering for a new pickup closes the delivery schedule's "close orders"
+    // hours (DELIVERY.closeHoursBefore to start) before the pickup starts.
   })
 });
 
@@ -237,7 +235,9 @@ export const DELIVERY = Object.freeze({
   // Starting values for the delivery schedule. After the first visit to the
   // admin page, the schedule lives in the database and is changed on its
   // Calendar tab; editing these four then changes nothing.
-  firstAvailableOffsetDays: 3,
+  // Ordering for a day closes this many hours before its delivery window
+  // starts (and a pickup's form starts from the same, before its start time).
+  closeHoursBefore: 72,
   bookingWindowDays: 15,
   // Most loaves we can bake for one delivery day, across all orders.
   dailyLoafLimit: 10,
@@ -252,6 +252,8 @@ export const DELIVERY = Object.freeze({
   ]),
   // Deliveries are made within this window on the chosen day.
   windowLabel: "between 2 pm and 4 pm",
+  // When that window starts: ordering closes closeHoursBefore before it.
+  windowStart: "14:00",
   state: "CA",
   locale: "en-US",
   notesMaxLength: 300

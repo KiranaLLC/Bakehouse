@@ -2636,6 +2636,29 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     return days.length ? days.map(function (day) { return WEEKDAY_NAMES[day].slice(0, 3); }).join(", ") : "no usual days";
   }
 
+  // "2026-12-26", "14:00", 72 → "2026-12-23T14:00": that many hours before, on the clock.
+  function closesBefore(date, time, hours) {
+    var hm = time.split(":");
+    var at = new Date(Date.parse(date + "T00:00:00Z") + ((Number(hm[0]) * 60 + Number(hm[1])) - hours * 60) * 60000);
+    return at.toISOString().slice(0, 16);
+  }
+
+  // Now on the bakery's clock, as "2026-12-21T13:05".
+  function bakeryNowLocal() {
+    var p = {};
+    new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+      .formatToParts(new Date()).forEach(function (part) { p[part.type] = part.value; });
+    return p.year + "-" + p.month + "-" + p.day + "T" + p.hour + ":" + p.minute;
+  }
+
+  // "Wed, Dec 23, 2 pm"
+  function closingLabel(local) {
+    var d = new Date(local + ":00Z");
+    var h = d.getUTCHours(), m = d.getUTCMinutes();
+    var time = (h % 12 || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h < 12 ? " am" : " pm");
+    return d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }) + ", " + time;
+  }
+
   // The delivery days customers can choose on the order page right now:
   // from today + days' notice, for "book up to" days.
   function bookingWindow() {
@@ -2729,7 +2752,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       el("div", { class: "facts" },
         el("span", {}, el("strong", { text: "Delivery: " }), usualDaysText()),
         s ? el("span", { class: "sep", text: "|" }) : null,
-        s ? el("span", { text: plural(s.noticeDays, "day") + "’ notice" }) : null,
+        s ? el("span", { text: "orders close " + plural(s.closeHours, "hour") + " before" }) : null,
         s ? el("span", { class: "sep", text: "|" }) : null,
         s ? el("span", { text: "book up to " + plural(s.bookAheadDays, "day") + " ahead" }) : null
       ),
@@ -2924,13 +2947,13 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       on.disabled = off.disabled = true;
       hint.textContent = "The delivery schedule couldn't be loaded, so this day can't be changed right now.";
     } else if (delivery.delivering) {
-      var first = addDays(today(), s.noticeDays);
       var last = addDays(today(), s.noticeDays + s.bookAheadDays - 1);
-      hint.textContent = date < first
-        ? "Inside your " + plural(s.noticeDays, "day") + "’ notice, so customers can’t choose it any more."
+      var closes = closesBefore(date, s.windowStart || "14:00", s.closeHours);
+      hint.textContent = closes <= bakeryNowLocal()
+        ? "Orders for this day closed " + closingLabel(closes) + "."
         : date > last
           ? "Customers can choose it from " + shortDate(addDays(date, -(s.noticeDays + s.bookAheadDays - 1))) + "."
-          : "Customers can choose this day now.";
+          : "Customers can choose this day until " + closingLabel(closes) + ".";
       if (bookedDeliveries) hint.textContent += " A day off would stop new delivery orders; the " + plural(bookedDeliveries, "order") + " already booked would stay.";
     } else {
       hint.textContent = delivery.usual ? "A usual delivery day, turned off. Customers can’t choose it." : "Tap “Delivering” to make this an extra delivery day.";
@@ -3032,7 +3055,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       });
       return button;
     });
-    var notice = el("input", { id: "schedule-notice", type: "number", min: "0", max: "60", inputmode: "numeric", value: String(s.noticeDays) });
+    var notice = el("input", { id: "schedule-notice", type: "number", min: "0", max: "720", inputmode: "numeric", value: String(s.closeHours) });
     var ahead = el("input", { id: "schedule-ahead", type: "number", min: "1", max: "120", inputmode: "numeric", value: String(s.bookAheadDays) });
     var error = el("p", { class: "error", role: "alert", hidden: "hidden" });
     var save = el("button", { class: "pill go", type: "submit", text: "Save" });
@@ -3043,18 +3066,18 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       el("label", { text: "Days you usually deliver" }),
       el("div", { class: "weekday-picks" }, ...buttons),
       el("div", { class: "two" },
-        el("div", {}, el("label", { for: notice.id, text: "Days’ notice needed" }), notice),
+        el("div", {}, el("label", { for: notice.id, text: "Close orders (hours before)" }), notice),
         el("div", {}, el("label", { for: ahead.id, text: "Book up to (days ahead)" }), ahead)
       ),
       error,
       el("div", { class: "row-buttons" }, cancel, save),
-      el("p", { class: "hint", text: "Changes show on the order page straight away. Orders already booked are never moved or cancelled. Single days off and extra days stay as you set them on the calendar." })
+      el("p", { class: "hint", text: "Orders for a delivery day close that many hours before its window starts (2 pm), and a new pickup starts with the same before its start time. Changes show on the order page straight away. Orders already booked are never moved or cancelled. Single days off and extra days stay as you set them on the calendar." })
     );
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       save.disabled = true;
       error.hidden = true;
-      api("POST", "schedule", { usualDays: chosen, noticeDays: Number(notice.value), bookAheadDays: Number(ahead.value) }).then(function (result) {
+      api("POST", "schedule", { usualDays: chosen, closeHours: Number(notice.value), bookAheadDays: Number(ahead.value) }).then(function (result) {
         state.schedule = result.schedule;
         state.settingsOpen = false;
         render();
@@ -3152,10 +3175,9 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       .sort(function (a, b) { return a.pickupDate < b.pickupDate ? 1 : -1; })[0];
     var start = drop || (latest ? { windowStart: latest.windowStart, windowEnd: latest.windowEnd, locationName: latest.locationName, locationAddress: latest.locationAddress, notes: latest.notes, loafLimit: latest.loafLimit } : null);
     var pickupDate = drop ? drop.pickupDate : presetDate || data.nextSaturday;
-    var closesDefault = function (date) {
-      var day = new Date(date + "T00:00:00Z");
-      do { day.setUTCDate(day.getUTCDate() - 1); } while (day.getUTCDay() !== d.closesWeekday);
-      return day.toISOString().slice(0, 10) + "T" + d.closesAt;
+    // Ordering closes the schedule's hours before the pickup starts (11 am, 2 pm…).
+    var closesDefault = function (date, startTime) {
+      return closesBefore(date, startTime || d.windowStart, d.closeHours || 72);
     };
 
     var f = {
@@ -3166,14 +3188,16 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       address: input("drop-address", "text", start ? start.locationAddress : d.locationAddress, { required: "required", maxlength: "200" }),
       notes: input("drop-notes", "text", start ? start.notes : d.notes, { maxlength: "300" }),
       opens: input("drop-opens", "datetime-local", drop ? drop.opensLocal : data.nowLocal, { required: "required" }),
-      closes: input("drop-closes", "datetime-local", drop ? drop.closesLocal : closesDefault(pickupDate), { required: "required" }),
+      closes: input("drop-closes", "datetime-local", drop ? drop.closesLocal : closesDefault(pickupDate, start ? start.windowStart : d.windowStart), { required: "required" }),
       limit: input("drop-limit", "number", start ? start.loafLimit : d.loafLimit, { required: "required", min: "1", max: "500", inputmode: "numeric" })
     };
 
-    // A new drop's closing time follows its date until it's changed by hand.
+    // A new drop's closing time follows its date and start time until it's changed by hand.
     var closesTouched = Boolean(drop);
     f.closes.addEventListener("input", function () { closesTouched = true; });
-    f.date.addEventListener("change", function () { if (!closesTouched && f.date.value) f.closes.value = closesDefault(f.date.value); });
+    var followClose = function () { if (!closesTouched && f.date.value && f.start.value) f.closes.value = closesDefault(f.date.value, f.start.value); };
+    f.date.addEventListener("change", followClose);
+    f.start.addEventListener("change", followClose);
 
     var error = el("p", { class: "error wide", role: "alert", hidden: "hidden" });
     var save = el("button", { class: "primary", type: "submit", text: drop ? "Save changes" : "Add pickup" });

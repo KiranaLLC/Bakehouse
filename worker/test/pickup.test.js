@@ -666,7 +666,8 @@ test("changing the usual pattern changes the order page", async () => {
   assert.equal((await callCheckout("GET", "/api/capacity")).body.deliveryDays, "Saturdays");
 
   assert.match((await callOrders("POST", "/admin/api/schedule", { usualDays: [9], noticeDays: 1, bookAheadDays: 7 })).body.error, /days of the week/);
-  assert.match((await callOrders("POST", "/admin/api/schedule", { usualDays: [1], noticeDays: -1, bookAheadDays: 7 })).body.error, /notice/);
+  assert.match((await callOrders("POST", "/admin/api/schedule", { usualDays: [1], noticeDays: -1, bookAheadDays: 7 })).body.error, /hours/);
+  assert.match((await callOrders("POST", "/admin/api/schedule", { usualDays: [1], closeHours: 1.5, bookAheadDays: 7 })).body.error, /hours/);
   assert.match((await callOrders("POST", "/admin/api/schedule/day", { date: "12/11", delivering: false })).body.error, /choose a date/);
 });
 
@@ -685,4 +686,22 @@ test("pickup notes are kept with the order, like delivery notes", async () => {
   const { status, body } = await callCheckout("POST", "/api/create-checkout-session", order);
   assert.equal(status, 200, JSON.stringify(body));
   assert.equal(sessions.at(-1).metadata.delivery_notes, "My sister Maya is picking up.");
+});
+
+test("orders for a delivery day close 72 hours before its 2 pm window", async () => {
+  const { body } = await callOrders("GET", "/admin/api/schedule");
+  assert.equal(body.schedule.closeHours, 72);
+  const schedule = { ...body.schedule, usualDays: [6], offDates: [], extraDates: [] };
+  // Saturday 2026-12-26: closes Wednesday 2026-12-23 at 2 pm in Menlo Park (22:00 UTC).
+  assert.ok(getDeliveryDates(new Date("2026-12-23T21:59:00Z"), schedule).some(({ value }) => value === "2026-12-26"));
+  assert.ok(!getDeliveryDates(new Date("2026-12-23T22:00:00Z"), schedule).some(({ value }) => value === "2026-12-26"));
+});
+
+test("closing hours are saved with the schedule, and new pickups start from them", async () => {
+  const saved = await callOrders("POST", "/admin/api/schedule", { usualDays: [3, 4, 5], closeHours: 48, bookAheadDays: 15 });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.schedule.closeHours, 48);
+  assert.equal(saved.body.schedule.noticeDays, 2);
+  const drops = await callOrders("GET", "/admin/api/drops");
+  assert.equal(drops.body.defaults.closeHours, 48);
 });

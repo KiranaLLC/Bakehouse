@@ -19,7 +19,8 @@ Without a database the starting values are used.
 ==================================================
 */
 
-import { defaultSchedule } from "../../delivery-rules.js";
+import { defaultSchedule, noticeDaysFor } from "../../delivery-rules.js";
+import { DELIVERY } from "../../macros.js";
 
 export class ScheduleError extends Error {}
 
@@ -55,6 +56,12 @@ async function ensureTables(env) {
       await env.DB.prepare("INSERT OR IGNORE INTO delivery_days (date, kind, updated_at) VALUES (?1, 'off', ?2)").bind(date, now).run();
     }
   }
+  // Closing by hours came later: add its column, starting from the days' notice.
+  const columns = (await env.DB.prepare("PRAGMA table_info(delivery_schedule)").all()).results.map(column => column.name);
+  if (!columns.includes("close_hours")) {
+    await env.DB.prepare("ALTER TABLE delivery_schedule ADD COLUMN close_hours INTEGER").run();
+    await env.DB.prepare("UPDATE delivery_schedule SET close_hours = notice_days * 24 WHERE close_hours IS NULL").run();
+  }
   ready.add(env.DB);
 }
 
@@ -62,13 +69,16 @@ export async function getSchedule(env) {
   if (!env.DB) return defaultSchedule();
   try {
     await ensureTables(env);
-    const row = await env.DB.prepare("SELECT usual_days, notice_days, book_ahead_days FROM delivery_schedule WHERE id = 1").first();
+    const row = await env.DB.prepare("SELECT * FROM delivery_schedule WHERE id = 1").first();
+    const closeHours = row.close_hours == null ? Number(row.notice_days) * 24 : Number(row.close_hours);
     const { results } = await env.DB.prepare("SELECT date, kind FROM delivery_days ORDER BY date").all();
     return {
       usualDays: String(row.usual_days).split(",").filter(Boolean).map(Number),
       offDates: results.filter(({ kind }) => kind === "off").map(({ date }) => date),
       extraDates: results.filter(({ kind }) => kind === "extra").map(({ date }) => date),
-      noticeDays: Number(row.notice_days),
+      closeHours,
+      windowStart: DELIVERY.windowStart,
+      noticeDays: noticeDaysFor(closeHours),
       bookAheadDays: Number(row.book_ahead_days)
     };
   } catch (error) {
@@ -78,18 +88,19 @@ export async function getSchedule(env) {
   }
 }
 
-// The usual weekdays, notice and days ahead: { usualDays: [3, 4, 5], noticeDays, bookAheadDays }.
+// The usual weekdays, when ordering closes and days ahead: { usualDays: [3, 4, 5], closeHours, bookAheadDays }.
 export async function saveSchedule(env, input = {}) {
   if (!env.DB) throw new ScheduleError("The delivery schedule needs the pickup database. See README, \"Pickup drops\".");
   const usualDays = [...new Set(Array.isArray(input.usualDays) ? input.usualDays.map(Number) : [])];
   if (usualDays.some(day => !Number.isInteger(day) || day < 0 || day > 6)) throw new ScheduleError("Please choose days of the week.");
-  const noticeDays = Number(input.noticeDays);
+  // closeHours: ordering closes this many hours before a day's window starts.
+  const closeHours = input.closeHours === undefined ? Number(input.noticeDays) * 24 : Number(input.closeHours);
   const bookAheadDays = Number(input.bookAheadDays);
-  if (!Number.isInteger(noticeDays) || noticeDays < 0 || noticeDays > 60) throw new ScheduleError("Days' notice should be a whole number from 0 to 60.");
+  if (!Number.isInteger(closeHours) || closeHours < 0 || closeHours > 720) throw new ScheduleError("Close orders should be a whole number of hours from 0 to 720.");
   if (!Number.isInteger(bookAheadDays) || bookAheadDays < 1 || bookAheadDays > 120) throw new ScheduleError("Days ahead should be a whole number from 1 to 120.");
   await ensureTables(env);
-  await env.DB.prepare("UPDATE delivery_schedule SET usual_days = ?1, notice_days = ?2, book_ahead_days = ?3, updated_at = ?4 WHERE id = 1")
-    .bind(usualDays.sort().join(","), noticeDays, bookAheadDays, new Date().toISOString()).run();
+  await env.DB.prepare("UPDATE delivery_schedule SET usual_days = ?1, notice_days = ?2, book_ahead_days = ?3, updated_at = ?4, close_hours = ?5 WHERE id = 1")
+    .bind(usualDays.sort().join(","), noticeDaysFor(closeHours), bookAheadDays, new Date().toISOString(), closeHours).run();
   return getSchedule(env);
 }
 

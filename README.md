@@ -94,8 +94,10 @@ to it. Bookmark it on your phone. It has four tabs:
   Extra (an extra delivery day), Pickup or Day off, and its orders. Tap a day
   to see everything for it: a **Delivering / Day off** switch, its pickups
   (add, edit, cancel, copy customers' emails, show customers), what to bake,
-  and its orders. **Change** at the top sets the usual delivery days, the
-  days' notice and how far ahead customers can book. Changes show on the
+  and its orders. **Change** at the top sets the usual delivery days, when
+  orders close (**Close orders (hours before)**, 72 to start: a delivery
+  day closes that many hours before its 2 pm window, so Saturday closes
+  Wednesday at 2 pm) and how far ahead customers can book. Changes show on the
   order page straight away; orders already booked are never moved. Turning
   delivery off for a day doesn't touch a pickup on that day.
   Each order shows the customer's address (tap for directions), phone (tap
@@ -210,8 +212,10 @@ next drop. A link to `order.html?pickup` opens the order page on pickup.
 
 - Tap a day, then **+ Add a pickup on this day**. The form starts from your
   latest pickup's place, times and loaves (or `PICKUP.defaults` in
-  `macros.js` for the very first one); ordering closes at 8 pm the Wednesday
-  before pickup. All times are Pacific.
+  `macros.js` for the very first one); ordering closes the same number of
+  hours before the pickup's start time (72: a Saturday 11 am pickup closes
+  Wednesday 11 am), following the date and start time until you change the
+  closing time by hand. All times are Pacific.
 - Each pickup shows whether it's open, how many loaves are booked, and
   buttons to **Copy emails**, **Edit** or **Cancel** it, plus **Show
   customers** (name and email of everyone who ordered).
@@ -476,7 +480,7 @@ All in `macros.js`:
 | --- | --- |
 | Menu items, prices, descriptions, ingredients, photos, Vegan and Limited time tags, max per order | The admin page's **Menu** tab (`PRODUCTS` is only the menu it started from; `BASE_INGREDIENTS` is what every loaf shares) |
 | Delivery window, loaves per day | `DELIVERY` |
-| Delivery days, days off, extra days, notice, how far ahead customers can book | The admin page's **Calendar** tab (the values in `DELIVERY` are only where it started) |
+| Delivery days, days off, extra days, when orders close, how far ahead customers can book | The admin page's **Calendar** tab (the values in `DELIVERY` are only where it started) |
 | Tip percentages offered, maximum tip | `TIP` |
 | Kitchen address, delivery radius, fee per distance zone, free-delivery threshold | `DELIVERY_SERVICE` |
 | The worker's address | `WORKER_URL` |

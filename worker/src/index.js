@@ -15,6 +15,7 @@ Runs on Cloudflare Workers. The website calls it to:
   GET  /api/drops                   upcoming pickup drops and whether they're open
   POST /api/subscribe               join the "next drop" email list
   GET  /api/order-summary           details of a paid order, for the thank-you page
+  GET  /api/calendar                that order as a calendar file (.ics), see calendar.js
   GET  /api/status                  is the worker set up correctly? (open it in a browser)
 
 And, once email is set up (README, "Emails"):
@@ -58,6 +59,7 @@ import { fulfillGiftCardOrder, fulfillPendingGiftCardOrders, giftCardLineItems, 
 import { DropError, addSubscriber, confirmSubscriber, getDrop, getDropBookings, hasDatabase, listDropBookings, listDrops, unsubscribeByToken } from "./drops.js";
 import { dropStatus, formatMoment, formatPickupWhen } from "../../pickup-rules.js";
 import { getSchedule } from "./schedule.js";
+import { calendarEvent, icsResponse } from "./calendar.js";
 import {
   CHECKOUT_HOLD_SECONDS,
   countLoaves,
@@ -133,6 +135,9 @@ export default {
         result = await getCapacity(url.searchParams.get("exclude"), env);
       } else if (request.method === "GET" && url.pathname === API.orderSummary) {
         result = await getOrderSummary(url.searchParams.get("session_id"), env);
+      } else if (request.method === "GET" && url.pathname === API.calendar) {
+        // A calendar file, not JSON: opened straight from the thank-you page.
+        return await getCalendarFile(url.searchParams.get("session_id"), env);
       } else if (request.method === "GET" && url.pathname === "/api/status") {
         result = await getStatus(env);
       } else {
@@ -593,6 +598,8 @@ async function createPickupCheckoutSession(body, env, siteUrl) {
     drop_id: String(drop.id),
     pickup_date: drop.pickupDate,
     pickup_label: pickupWhen,
+    pickup_start: drop.windowStart,
+    pickup_end: drop.windowEnd,
     pickup_location: location,
     // Same key as a delivery's notes, so the orders page and emails show them.
     delivery_notes: notes,
@@ -974,8 +981,12 @@ async function getOrderSummary(sessionId, env) {
     return { kind: "gift_cards", email: session.customer_details?.email || "", items, giftCards, amountDiscount: 0, amountGiftCard: 0, amountTotal: session.amount_total };
   }
 
+  const event = await calendarEvent(env, session).catch(error => { console.error("Couldn't work out the calendar event", error); return null; });
+
   return {
     giftCards,
+    // For the thank-you page's Add to calendar buttons.
+    calendar: event ? { title: event.title, start: new Date(event.startMs).toISOString(), end: new Date(event.endMs).toISOString(), location: event.location, details: event.details } : null,
     email: session.customer_details?.email || "",
     name: session.metadata.customer_name,
     fulfillment: pickup ? "pickup" : "delivery",
@@ -989,6 +1000,16 @@ async function getOrderSummary(sessionId, env) {
     amountTotal: session.amount_total
   };
 
+}
+
+// The order's pickup or delivery as an .ics file (see calendar.js).
+async function getCalendarFile(sessionId, env) {
+  const missing = () => new Response("We couldn't find that order.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  if (typeof sessionId !== "string" || !isSessionId(sessionId)) return missing();
+  const session = await stripe(env, "GET", `/checkout/sessions/${sessionId}`).catch(() => null);
+  if (!session || session.status !== "complete" || (session.payment_status !== "paid" && session.payment_status !== "no_payment_required")) return missing();
+  const event = await calendarEvent(env, session);
+  return event ? icsResponse(event, sessionId.slice(-24)) : missing();
 }
 
 /*

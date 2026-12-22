@@ -254,6 +254,8 @@ export const DELIVERY = Object.freeze({
   windowLabel: "between 2 pm and 4 pm",
   // When that window starts: ordering closes closeHoursBefore before it.
   windowStart: "14:00",
+  // And ends (for the customer's calendar).
+  windowEnd: "16:00",
   state: "CA",
   locale: "en-US",
   notesMaxLength: 300
@@ -284,6 +286,7 @@ export const API = Object.freeze({
   menu: "/api/menu",
   subscribe: "/api/subscribe",
   orderSummary: "/api/order-summary",
+  calendar: "/api/calendar",
   checkGiftCard: "/api/gift-cards/check"
 });
 

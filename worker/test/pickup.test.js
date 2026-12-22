@@ -15,7 +15,7 @@ import { forgetStripeLists } from "../src/stripe-cache.js";
 import checkoutWorker from "../src/index.js";
 import ordersWorker from "../src/orders.js";
 import { createFakeD1 } from "./fake-d1.js";
-import { bakeryTodayValue, getDeliveryDates } from "../../delivery-rules.js";
+import { bakeryTimeToMs, bakeryTodayValue, getDeliveryDates } from "../../delivery-rules.js";
 
 const SITE = "https://www.kiranabakehouse.com";
 const ORDERS = "https://kirana-orders.example.workers.dev";
@@ -704,4 +704,30 @@ test("closing hours are saved with the schedule, and new pickups start from them
   assert.equal(saved.body.schedule.noticeDays, 2);
   const drops = await callOrders("GET", "/admin/api/drops");
   assert.equal(drops.body.defaults.closeHours, 48);
+});
+
+test("a paid order can be added to a calendar, at the pickup's own times, with a reminder", async () => {
+  const drop = await makeDrop({ windowStart: "11:00", windowEnd: "12:30" });
+  const id = paidPickup(drop.id, 1);
+  const date = sessions.find(s => s.id === id).metadata.pickup_date;
+  const response = await checkoutWorker.fetch(new Request(`https://kirana-checkout.example.workers.dev/api/calendar?session_id=${id}`), env);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("Content-Type"), /text\/calendar/);
+  const ics = await response.text();
+  const startMs = bakeryTimeToMs(`${date}T11:00`);
+  const start = new Date(startMs).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  assert.match(ics, new RegExp(`DTSTART:${start}`));
+  assert.match(ics, /SUMMARY:Pick up your Kirana Bakehouse bread/);
+  assert.match(ics, /LOCATION:Verve Coffee Roasters\\, 162 University Ave/);
+  assert.match(ics, /TRIGGER:-PT60M/);
+  assert.ok(ics.split("\r\n").every(line => new TextEncoder().encode(line).length <= 75));
+
+  // The thank-you page gets the same event for its Google Calendar link.
+  const sessionObj = sessions.find(s => s.id === id);
+  sessionObj.line_items = { data: [{ description: "House White", quantity: 1, amount_subtotal: 1200 }] };
+  const { body } = await callCheckout("GET", `/api/order-summary?session_id=${id}`);
+  assert.equal(body.calendar.start, new Date(startMs).toISOString());
+
+  const unknown = await checkoutWorker.fetch(new Request("https://kirana-checkout.example.workers.dev/api/calendar?session_id=cs_test_nope"), env);
+  assert.equal(unknown.status, 404);
 });

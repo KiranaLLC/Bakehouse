@@ -373,6 +373,14 @@
     }
 
 
+    /* Add to calendar: under the pickup or delivery details. */
+    .calendar-add { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(77, 26, 0, 0.15); }
+    .calendar-add p { margin: 0 0 10px; font-size: 0.95rem; }
+    .calendar-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    .calendar-buttons a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; font-weight: 600; font-size: 0.95rem; text-decoration: none; border: 1.5px solid var(--deep-brown); color: var(--deep-brown); background: transparent; }
+    .calendar-buttons a.primary { background: var(--terracotta); border-color: var(--terracotta); color: white; }
+    .calendar-buttons svg { width: 18px; height: 18px; flex: none; }
+
     @media (max-width: 600px) {
 
       .success-title {
@@ -499,14 +507,14 @@
 <script type="importmap">
   {
     "imports": {
-      "./macros.js": "./macros.js?v=20261222a",
+      "./macros.js": "./macros.js?v=20261222b",
       "./menu.js": "./menu.js?v=20261215b",
       "./delivery-rules.js": "./delivery-rules.js?v=20261222a",
       "./pickup-rules.js": "./pickup-rules.js?v=20261215b"
     }
   }
 </script>
-<script type="module" src="./success.js?v=20261215a"></script>
+<script type="module" src="./success.js?v=20261222a"></script>
 
 </body>
 

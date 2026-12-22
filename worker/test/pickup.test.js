@@ -677,3 +677,12 @@ test("turning delivery off leaves a pickup on the same day alone", async () => {
   const listed = (await callCheckout("GET", "/api/drops")).body.drops.map(({ id }) => id);
   assert.ok(listed.includes(drop.id));
 });
+
+test("pickup notes are kept with the order, like delivery notes", async () => {
+  const drop = await makeDrop();
+  const order = pickupOrder(drop.id, 1);
+  order.notes = "  My sister Maya is picking up.  ";
+  const { status, body } = await callCheckout("POST", "/api/create-checkout-session", order);
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.equal(sessions.at(-1).metadata.delivery_notes, "My sister Maya is picking up.");
+});

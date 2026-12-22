@@ -168,7 +168,13 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .schedule-strip .sep { color: var(--line); }
   .pill { padding: 8px 14px; font: inherit; font-size: .9rem; font-weight: 600; border-radius: 999px; border: 1.5px solid var(--deep-brown); background: white; color: var(--deep-brown); cursor: pointer; text-decoration: none; }
   .pill.quiet { border-color: var(--line); color: var(--muted); }
-  .address-lookup { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .settings-grid .card > h2, .address-lookup h3 { font-size: 1.25rem; margin: 0 0 4px; color: var(--deep-brown); }
+  .settings-grid .card > .sub, .address-lookup .sub { margin: 0 0 14px; color: var(--muted); font-size: .95rem; }
+  .settings-grid .note { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: #e3f0e3; color: #2f6b2f; font-weight: 600; }
+  .settings-head h2 { margin: 0; }
+  .settings-head .sub { margin: 4px 0 14px; }
+  .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; align-items: start; }
+  .settings-grid .card { margin: 0; }
   .address-lookup h3 { margin: 0 0 2px; font-size: 1.05rem; color: var(--deep-brown); }
   .address-lookup .providers { display: grid; gap: 8px; margin: 10px 0 6px; }
   .address-lookup .provider { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: white; cursor: pointer; }
@@ -591,6 +597,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     <span class="sep" aria-hidden="true"></span>
     <button id="tab-menu" type="button" role="tab" aria-selected="false">Menu</button>
     <button id="tab-gifts" type="button" role="tab" aria-selected="false">Gift cards</button>
+    <button id="tab-settings" type="button" role="tab" aria-selected="false">Settings</button>
   </nav>
 </header>
 
@@ -613,6 +620,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     <section id="customers-view" hidden></section>
     <section id="gifts-view" hidden></section>
     <section id="menu-view" hidden></section>
+    <section id="settings-view" hidden></section>
   </div>
 
   <p id="loading" class="empty">Loading…</p>
@@ -622,7 +630,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <script>
 (function () {
 
-  var state = { orders: [], delivered: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, settingsOpen: false, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "", menu: null, menuError: "", menuEditing: null, menuNote: "", bakes: null, bakesError: "", bakeDate: null, bakesAdding: false, bakesNote: "", bakesRenaming: null, addressSettings: null, loaded: false, customers: null, customersError: "", customerOpen: null, customerQuery: "", customerSort: "recent" };
+  var state = { orders: [], delivered: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "", menu: null, menuError: "", menuEditing: null, menuNote: "", bakes: null, bakesError: "", bakeDate: null, bakesAdding: false, bakesNote: "", bakesRenaming: null, addressSettings: null, settingsNote: "", loaded: false, customers: null, customersError: "", customerOpen: null, customerQuery: "", customerSort: "recent" };
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -774,7 +782,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 
   /* ---------- Tabs ---------- */
 
-  var TABS = ["calendar", "bakes", "past", "customers", "gifts", "menu"];
+  var TABS = ["calendar", "bakes", "past", "customers", "gifts", "menu", "settings"];
 
   function selectTab(tab) {
     state.tab = tab;
@@ -788,6 +796,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   }
 
   $("tab-calendar").addEventListener("click", function () { selectTab("calendar"); });
+  $("tab-settings").addEventListener("click", function () { state.settingsNote = ""; selectTab("settings"); });
   $("tab-gifts").addEventListener("click", function () {
     selectTab("gifts");
     if (!state.gifts) loadGifts();
@@ -846,6 +855,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     else if (state.tab === "menu") renderMenu();
     else if (state.tab === "bakes") renderBakes();
     else if (state.tab === "customers") renderCustomers();
+    else if (state.tab === "settings") renderSettings();
     else renderCalendar();
   }
 
@@ -2717,7 +2727,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       monthCard(),
       state.subscribers ? subscribersCard() : null
     );
-    var right = el("div", { class: "card day-panel", id: "day-panel" }, ...(state.settingsOpen ? scheduleSettings() : dayPanel(state.chosenDate)));
+    var right = el("div", { class: "card day-panel", id: "day-panel" }, ...dayPanel(state.chosenDate));
     view.append(el("div", { class: "cal-layout" }, left, right));
   }
 
@@ -2745,8 +2755,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
         open.addEventListener("click", function () {
           state.chosenDate = date;
           state.monthShown = date.slice(0, 7);
-          state.settingsOpen = false;
-          render();
+                    render();
           showPanel();
         });
         var names = days[date].map(function (order) { return order.name || order.email || "An order"; }).join(", ");
@@ -2761,7 +2770,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   function scheduleStrip() {
     var s = state.schedule;
     var change = el("button", { class: "pill quiet", type: "button", text: "Change" });
-    change.addEventListener("click", function () { state.settingsOpen = true; render(); showPanel(); });
+    change.addEventListener("click", function () { selectTab("settings"); });
     return el("div", { class: "card schedule-strip" },
       el("div", { class: "facts" },
         el("span", {}, el("strong", { text: "Delivery: " }), usualDaysText()),
@@ -2878,8 +2887,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     );
     cell.addEventListener("click", function () {
       state.chosenDate = date;
-      state.settingsOpen = false;
-      state.editing = null;
+            state.editing = null;
       render();
       showPanel();
     });
@@ -3084,8 +3092,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     var ahead = el("input", { id: "schedule-ahead", type: "number", min: "1", max: "120", inputmode: "numeric", value: String(s.bookAheadDays) });
     var error = el("p", { class: "error", role: "alert", hidden: "hidden" });
     var save = el("button", { class: "pill go", type: "submit", text: "Save" });
-    var cancel = el("button", { class: "pill quiet", type: "button", text: "Cancel" });
-    cancel.addEventListener("click", function () { state.settingsOpen = false; render(); });
+    var cancel = el("button", { class: "pill quiet", type: "button", text: "Undo changes" });
+    cancel.addEventListener("click", function () { state.settingsNote = ""; renderSettings(); });
 
     var form = el("form", { class: "settings-form" },
       el("label", { text: "Days you usually deliver" }),
@@ -3104,8 +3112,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       error.hidden = true;
       api("POST", "schedule", { usualDays: chosen, closeHours: Number(notice.value), bookAheadDays: Number(ahead.value) }).then(function (result) {
         state.schedule = result.schedule;
-        state.settingsOpen = false;
-        render();
+        state.settingsNote = "Saved. The order page shows it straight away.";
+        renderSettings();
       }).catch(function (problem) {
         if (problem.message === "signed-out") return;
         save.disabled = false;
@@ -3117,9 +3125,26 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     return [
       el("h2", { text: "Delivery schedule" }),
       el("p", { class: "sub", text: "Your usual pattern. Change single days on the calendar." }),
-      form,
-      addressLookupSection()
-    ];
+      state.settingsNote ? el("p", { class: "hint note", role: "status", text: state.settingsNote }) : null,
+      form
+    ].filter(Boolean);
+  }
+
+  /*
+    Settings: what changes how the main website works. The delivery
+    schedule and the address lookup; more can join as cards.
+  */
+  function renderSettings() {
+    var view = $("settings-view");
+    if (!state.schedule) {
+      view.replaceChildren(el("p", { class: "empty", text: state.scheduleError || "Loading your settings…" }));
+      return;
+    }
+    view.replaceChildren(
+      el("div", { class: "settings-head" }, el("h2", { text: "Website settings" }), el("p", { class: "sub", text: "These change what customers see on kiranabakehouse.com." })),
+      el("div", { class: "settings-grid" },
+        el("div", { class: "card" }, ...scheduleSettings()),
+        el("div", { class: "card" }, addressLookupSection())));
   }
 
   /*
@@ -3324,7 +3349,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     var closesTouched = Boolean(drop);
     f.closes.addEventListener("input", function () { closesTouched = true; });
     var followClose = function () { if (!closesTouched && f.date.value && f.start.value) f.closes.value = closesDefault(f.date.value, f.start.value); };
-    // Real addresses to pick from, when Google Maps is chosen (Calendar › Change › Address lookup).
+    // Real addresses to pick from, when Google Maps is chosen (Settings › Address lookup).
     setTimeout(function () { attachAddressSuggest(f.address); }, 0);
     f.date.addEventListener("change", followClose);
     f.start.addEventListener("change", followClose);

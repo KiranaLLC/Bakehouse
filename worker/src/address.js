@@ -3,7 +3,7 @@
 ADDRESS LOOKUP (both workers)
 
 Which service looks addresses up, chosen on the
-admin page's Calendar (Change › Address lookup):
+admin page's Settings tab (Address lookup):
 
   osm     OpenStreetMap (Nominatim), free. Finds
           the delivery distance; no suggestions

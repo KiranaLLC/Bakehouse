@@ -1214,7 +1214,7 @@ async function getOriginCoordinates() {
 }
 
 /*
-  With Google Maps chosen (admin Calendar › Address
+  With Google Maps chosen (admin Settings › Address
   lookup), Google finds the address; if it can't or
   fails, OpenStreetMap still does, as before.
 */

@@ -167,3 +167,14 @@ test("Shape and Bake are ticked loaf by loaf", async () => {
   assert.equal(row.bake, 3, "a page from before ticks the whole batch");
   assert.equal((await save([{ loaf: "Cong La", batch: 0, field: "bake", value: 4 }])).status, 400);
 });
+
+test("ferment start keeps its date, and older time-only ones still save", async () => {
+  const cookie = await signIn();
+  const save = value => admin("POST", "/admin/api/bakes/progress", { cookie, body: { date: DAY, changes: [{ loaf: "Cong La", batch: 0, field: "ferment", value }] } });
+  assert.equal((await save("2027-01-07T07:45")).status, 200);
+  let [row] = (await admin("GET", "/admin/api/bakes", { cookie })).body.progress;
+  assert.equal(row.ferment, "2027-01-07T07:45");
+  assert.equal((await save("08:00")).status, 200);
+  assert.equal((await save("2027-13-40T07:45")).status, 400);
+  assert.equal((await save("tomorrow 7am")).status, 400);
+});

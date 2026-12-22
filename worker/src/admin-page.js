@@ -472,6 +472,8 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .bake-table .tick input { width: 22px; height: 22px; accent-color: var(--good); cursor: pointer; }
   .bake-table input[type=time] { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: white; }
   .time-row, .counter { display: inline-flex; gap: 6px; align-items: center; }
+  .time-stack { display: inline-flex; flex-direction: column; gap: 4px; align-items: stretch; }
+  .bake-table input.ferment-date { font: inherit; font-size: .78rem; padding: 2px 6px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--muted); }
   .counter b { min-width: 34px; display: inline-block; }
   .mini { font: inherit; font-size: .85rem; font-weight: 700; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 8px; border: 1.5px solid var(--line); background: white; color: var(--deep-brown); cursor: pointer; }
   .mini:disabled { opacity: .4; cursor: default; }
@@ -1630,9 +1632,11 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     });
   }
 
-  function nowTime() {
+  // Now on this device's clock, as "2026-12-19T07:30".
+  function nowStamp() {
     var now = new Date();
-    return String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+    var pad = function (n) { return String(n).padStart(2, "0"); };
+    return now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + "T" + pad(now.getHours()) + ":" + pad(now.getMinutes());
   }
 
   function hoursText(value) {
@@ -1669,11 +1673,20 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       box.addEventListener("change", function () { saveSteps(date, [{ row: row, field: step.field, value: box.checked }]); });
       cell.append(el("label", { class: "tick" }, box));
     } else if (step.kind === "time") {
-      var time = el("input", { type: "time", value: p.ferment, "aria-label": name });
-      time.addEventListener("change", function () { saveSteps(date, [{ row: row, field: "ferment", value: time.value }]); });
+      // Ferment start: a time with its date under it ("2026-12-19T07:30"; older ones are only "07:30").
+      var stamp = p.ferment || "";
+      var hasDate = stamp.length > 5;
+      var time = el("input", { type: "time", value: hasDate ? stamp.slice(11) : stamp, "aria-label": name + " time" });
+      var day = el("input", { type: "date", class: "ferment-date", value: hasDate ? stamp.slice(0, 10) : "", "aria-label": name + " date" });
+      var keep = function () {
+        if (!time.value) { saveSteps(date, [{ row: row, field: "ferment", value: "" }]); return; }
+        saveSteps(date, [{ row: row, field: "ferment", value: (day.value || nowStamp().slice(0, 10)) + "T" + time.value }]);
+      };
+      time.addEventListener("change", keep);
+      day.addEventListener("change", function () { if (time.value) keep(); });
       var now = el("button", { type: "button", class: "mini", text: "Now" });
-      now.addEventListener("click", function () { saveSteps(date, [{ row: row, field: "ferment", value: nowTime() }]); });
-      cell.append(el("span", { class: "time-row" }, time, p.ferment ? null : now));
+      now.addEventListener("click", function () { saveSteps(date, [{ row: row, field: "ferment", value: nowStamp() }]); });
+      cell.append(el("span", { class: "time-stack" }, el("span", { class: "time-row" }, time, stamp ? null : now), stamp ? day : null));
     } else {
       var value = Number(p[step.field]) || 0;
       var less = el("button", { type: "button", class: "mini", text: "−", "aria-label": "Less: " + name });
@@ -1701,7 +1714,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       changes = rows.map(function (row) { return { row: row, field: step.field, value: !allDone }; });
     } else if (step.kind === "time") {
       label = "All now";
-      var time = nowTime();
+      var time = nowStamp();
       changes = rows.filter(function (row) { return !progressOf(date, row).ferment; }).map(function (row) { return { row: row, field: "ferment", value: time }; });
       if (!changes.length) return cell;
     } else {

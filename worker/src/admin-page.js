@@ -472,6 +472,10 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
   .bake-table .tick input { width: 22px; height: 22px; accent-color: var(--good); cursor: pointer; }
   .bake-table input[type=time] { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: white; }
   .time-row, .counter { display: inline-flex; gap: 6px; align-items: center; }
+  .ferment-shown { font: inherit; font-size: .88rem; font-weight: 600; color: var(--deep-brown); background: transparent; border: 1px dashed transparent; border-radius: 8px; padding: 4px 8px; cursor: pointer; white-space: nowrap; }
+  .ferment-shown:hover, .ferment-shown:focus-visible { border-color: var(--line); background: white; }
+  .bake-table input.ferment-edit { font: inherit; font-size: .85rem; padding: 4px 6px; border: 1.5px solid var(--deep-brown); border-radius: 8px; background: white; color: var(--ink); }
+  .mini.quiet { font-weight: 600; color: var(--muted); }
   .counter b { min-width: 34px; display: inline-block; }
   .mini { font: inherit; font-size: .85rem; font-weight: 700; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 8px; border: 1.5px solid var(--line); background: white; color: var(--deep-brown); cursor: pointer; }
   .mini:disabled { opacity: .4; cursor: default; }
@@ -630,7 +634,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
 <script>
 (function () {
 
-  var state = { orders: [], delivered: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "", menu: null, menuError: "", menuEditing: null, menuNote: "", bakes: null, bakesError: "", bakeDate: null, bakesAdding: false, bakesNote: "", bakesRenaming: null, addressSettings: null, addressPick: null, addressSaved: false, settingsNote: "", loaded: false, customers: null, customersError: "", customerOpen: null, customerQuery: "", customerSort: "recent" };
+  var state = { orders: [], delivered: {}, tab: "calendar", schedule: null, scheduleError: "", chosenDate: null, monthShown: null, drops: null, dropsError: "", editing: null, subscribers: null, past: null, pastError: "", pastDays: 30, pastQuery: "", gifts: null, giftsError: "", giftQuery: "", menu: null, menuError: "", menuEditing: null, menuNote: "", bakes: null, bakesError: "", bakeDate: null, bakesAdding: false, bakesNote: "", bakesRenaming: null, fermentEditing: null, addressSettings: null, addressPick: null, addressSaved: false, settingsNote: "", loaded: false, customers: null, customersError: "", customerOpen: null, customerQuery: "", customerSort: "recent" };
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -1630,9 +1634,21 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
     });
   }
 
-  function nowTime() {
+  // Now on this device's clock, as "2026-12-19T07:30".
+  function nowStamp() {
     var now = new Date();
-    return String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+    var pad = function (n) { return String(n).padStart(2, "0"); };
+    return now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + "T" + pad(now.getHours()) + ":" + pad(now.getMinutes());
+  }
+
+  // "2026-12-19T07:30" → "Sat, Dec 19, 7:30 am"; "07:30" → "7:30 am".
+  function fermentLabel(stamp) {
+    var time = stamp.length > 5 ? stamp.slice(11, 16) : stamp;
+    var h = Number(time.slice(0, 2)), m = time.slice(3, 5);
+    var clock = (h % 12 || 12) + ":" + m + (h < 12 ? " am" : " pm");
+    if (stamp.length <= 5) return clock;
+    var d = new Date(stamp.slice(0, 10) + "T12:00:00Z");
+    return d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }) + ", " + clock;
   }
 
   function hoursText(value) {
@@ -1669,11 +1685,36 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       box.addEventListener("change", function () { saveSteps(date, [{ row: row, field: step.field, value: box.checked }]); });
       cell.append(el("label", { class: "tick" }, box));
     } else if (step.kind === "time") {
-      var time = el("input", { type: "time", value: p.ferment, "aria-label": name });
-      time.addEventListener("change", function () { saveSteps(date, [{ row: row, field: "ferment", value: time.value }]); });
-      var now = el("button", { type: "button", class: "mini", text: "Now" });
-      now.addEventListener("click", function () { saveSteps(date, [{ row: row, field: "ferment", value: nowTime() }]); });
-      cell.append(el("span", { class: "time-row" }, time, p.ferment ? null : now));
+      // Ferment start ("2026-12-19T07:30"; older ones are only "07:30"): shown as text,
+      // changed only after clicking it, in one date-and-time box.
+      var stamp = p.ferment || "";
+      var key = row.key + "|" + row.batch;
+      if (state.fermentEditing === key) {
+        var box = el("input", { type: "datetime-local", class: "ferment-edit", value: stamp.length > 5 ? stamp : (stamp ? nowStamp().slice(0, 11) + stamp : nowStamp()), "aria-label": name });
+        var done = false;
+        var finish = function (save) {
+          if (done) return;
+          done = true;
+          state.fermentEditing = null;
+          if (save && box.value && box.value !== stamp) saveSteps(date, [{ row: row, field: "ferment", value: box.value.slice(0, 16) }]);
+          else renderBakes();
+        };
+        box.addEventListener("change", function () { finish(true); });
+        box.addEventListener("keydown", function (event) { if (event.key === "Escape") finish(false); if (event.key === "Enter") finish(true); });
+        box.addEventListener("blur", function () { setTimeout(function () { finish(false); }, 150); });
+        setTimeout(function () { box.focus(); }, 0);
+        cell.append(box);
+      } else if (stamp) {
+        var shown = el("button", { type: "button", class: "ferment-shown", text: fermentLabel(stamp), title: "Change the ferment start", "aria-label": name + ": " + fermentLabel(stamp) + ". Change" });
+        shown.addEventListener("click", function () { state.fermentEditing = key; renderBakes(); });
+        cell.append(shown);
+      } else {
+        var now = el("button", { type: "button", class: "mini", text: "Now" });
+        now.addEventListener("click", function () { saveSteps(date, [{ row: row, field: "ferment", value: nowStamp() }]); });
+        var set = el("button", { type: "button", class: "mini quiet", text: "Set", "aria-label": "Set " + name });
+        set.addEventListener("click", function () { state.fermentEditing = key; renderBakes(); });
+        cell.append(el("span", { class: "time-row" }, now, set));
+      }
     } else {
       var value = Number(p[step.field]) || 0;
       var less = el("button", { type: "button", class: "mini", text: "−", "aria-label": "Less: " + name });
@@ -1701,7 +1742,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       changes = rows.map(function (row) { return { row: row, field: step.field, value: !allDone }; });
     } else if (step.kind === "time") {
       label = "All now";
-      var time = nowTime();
+      var time = nowStamp();
       changes = rows.filter(function (row) { return !progressOf(date, row).ferment; }).map(function (row) { return { row: row, field: "ferment", value: time }; });
       if (!changes.length) return cell;
     } else {

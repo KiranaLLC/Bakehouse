@@ -32,7 +32,8 @@ The tables make themselves the first time.
 export class BakeError extends Error {}
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+// Ferment start: "2026-12-19T07:30" (older ones are just "07:30").
+const TIME = /^(\d{4}-\d{2}-\d{2}T)?([01]\d|2[0-3]):[0-5]\d$/;
 const ready = new WeakSet();
 
 // Each step on the tracker and the values it takes.
@@ -165,7 +166,9 @@ function cleanValue(field, value) {
   }
   if (kind === "time") {
     const time = String(value ?? "").trim();
-    if (time && !TIME.test(time)) throw new BakeError("Please enter the ferment start as a time.");
+    if (time && (!TIME.test(time) || (time.length > 5 && Number.isNaN(Date.parse(`${time.slice(0, 10)}T00:00:00Z`))))) {
+      throw new BakeError("Please enter the ferment start as a date and time.");
+    }
     return time;
   }
   if (kind === "count") {

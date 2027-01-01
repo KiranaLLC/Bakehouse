@@ -69,7 +69,7 @@ import { iconResponse } from "./admin-icons.js";
 import { cachedOrderHistory } from "./stripe-cache.js";
 import { CustomerError, listCustomers, saveCustomerNotes } from "./customers.js";
 import { AddressSettingError, addressSettings, handleAddressRoute, saveAddressProvider } from "./address.js";
-import { BakeError, addBakeLoaves, listBakes, removeBakeLoaves, renameBakeLoaves, saveBakeCounts, saveBakeProgress, takeOffBakeCounts } from "./bakes.js";
+import { BakeError, addBakeLoaves, bakeUpgradeDone, listBakes, loafKey, lowerBakeCount, markBakeUpgradeDone, removeBakeLoaves, renameBakeLoaves, saveBakeCounts, saveBakeProgress, savedBakeCounts, takeOffBakeCounts } from "./bakes.js";
 import {
   DropError,
   createDrop,
@@ -176,7 +176,7 @@ export async function handleAdmin(request, env, { stripe }) {
     }
 
     if (path.startsWith("/admin/api/bakes")) {
-      const bakes = await handleBakeRoutes(request, path, env);
+      const bakes = await handleBakeRoutes(request, path, env, stripe);
       if (bakes) return bakes;
     }
 
@@ -254,9 +254,58 @@ BAKES (see bakes.js)
 ==================================================
 */
 
-async function handleBakeRoutes(request, path, env) {
+/*
+  Once, for moves made before a move took loaves
+  off the old day's count: a day that loaves were
+  moved away from, on or before today, is recounted
+  from its orders (delivered or not, moves applied).
+  Where its saved count is higher, it comes down to
+  the recount, but by no more than the loaves moved
+  away from that day, so nothing else changes.
+  If Stripe can't be reached it tries again next
+  time the Bakes tab loads.
+*/
+const PAST_MOVES_FIX = "moves off saved counts";
+
+async function fixCountsForPastMoves(env, stripe) {
+  try {
+    if (await bakeUpgradeDone(env, PAST_MOVES_FIX)) return;
+    const today = bakeryTodayValue();
+    const movedAway = new Map();
+    for (const move of await listMoves(env)) {
+      if (!move.fromDate || move.fromDate > today) continue;
+      const day = movedAway.get(move.fromDate) || new Map();
+      for (const [name, count] of Object.entries(move.items)) day.set(loafKey(name), (day.get(loafKey(name)) || 0) + count);
+      movedAway.set(move.fromDate, day);
+    }
+    if (movedAway.size) {
+      const open = (await listOpenOrders(env, stripe)).orders;
+      const past = (await listPastOrders(env, stripe, PAST_DAYS_MAX)).orders;
+      for (const [date, moved] of movedAway) {
+        const saved = await savedBakeCounts(env, date);
+        if (!saved.size) continue;
+        const recount = new Map();
+        for (const order of [...open, ...past]) {
+          if (order.deliveryDate !== date) continue;
+          for (const { name, quantity } of order.items) recount.set(loafKey(name), (recount.get(loafKey(name)) || 0) + quantity);
+        }
+        for (const [loaf, quantity] of saved) {
+          const lowest = quantity - (moved.get(loaf) || 0);
+          const fixed = Math.max(recount.get(loaf) || 0, lowest);
+          if (fixed < quantity) await lowerBakeCount(env, date, loaf, fixed);
+        }
+      }
+    }
+    await markBakeUpgradeDone(env, PAST_MOVES_FIX);
+  } catch (error) {
+    console.error("Couldn't fix bake counts for past moves; will try again", error);
+  }
+}
+
+async function handleBakeRoutes(request, path, env, stripe) {
   if (request.method === "GET" && path === "/admin/api/bakes") {
     if (!env.DB) return json({ ready: false, counts: [], extras: [], progress: [] });
+    await fixCountsForPastMoves(env, stripe);
     return json({ ready: true, ...(await listBakes(env, bakeryTodayValue())) });
   }
   if (request.method !== "POST") return null;

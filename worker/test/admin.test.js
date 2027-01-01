@@ -471,6 +471,7 @@ test("moving loaves off a day takes them off that day's bake count, even on the 
   const useEnv = withDb();
   const to = addDays(today, 2);
   addOrder({ id: "cs_today", date: today, items: "house_white:2,pesto:1" });
+  addOrder({ id: "cs_other", date: today, items: "house_white:1" });
   // The Bakes tab has saved today's loaves (it keeps them once the day comes).
   await call("POST", "/admin/api/bakes/counts", { cookie, useEnv, body: { date: today, counts: [{ name: "House White", quantity: 3 }, { name: "Pesto", quantity: 1 }] } });
 
@@ -482,6 +483,35 @@ test("moving loaves off a day takes them off that day's bake count, even on the 
   // The new day counts them from its orders.
   const { body } = await call("GET", "/admin/api/orders", { cookie, useEnv });
   assert.equal(body.orders.find(({ kind }) => kind === "moved").deliveryDate, to);
+});
+
+test("once, a day's count left too high by an earlier move comes down to its orders", async () => {
+  const cookie = await signIn();
+  const useEnv = withDb();
+  addOrder({ id: "cs_old_move", date: today, items: "house_white:2" });
+  addOrder({ id: "cs_stays", date: today, items: "pesto:1,house_white:1" });
+  await call("POST", "/admin/api/orders/cs_old_move/move", { cookie, useEnv, body: { deliveryDate: addDays(today, 2), items: { "House White": 2 } } });
+  // As an older page would have: today's count saved with the moved loaves still on it.
+  await call("POST", "/admin/api/bakes/counts", { cookie, useEnv, body: { date: today, counts: [{ name: "House White", quantity: 3 }, { name: "Pesto", quantity: 1 }] } });
+
+  const first = (await call("GET", "/admin/api/bakes", { cookie, useEnv })).body.counts.filter(({ date }) => date === today);
+  assert.deepEqual(first.map(({ loaf, quantity }) => [loaf, quantity]).sort(), [["house white", 1], ["pesto", 1]]);
+
+  // It runs once: a count saved afterwards is left alone.
+  await call("POST", "/admin/api/bakes/counts", { cookie, useEnv, body: { date: today, counts: [{ name: "House White", quantity: 3 }, { name: "Pesto", quantity: 1 }] } });
+  const later = (await call("GET", "/admin/api/bakes", { cookie, useEnv })).body.counts.filter(({ date }) => date === today);
+  assert.equal(later.find(({ loaf }) => loaf === "house white").quantity, 3);
+});
+
+test("the one-time fix never takes off more than was moved away", async () => {
+  const cookie = await signIn();
+  const useEnv = withDb();
+  addOrder({ id: "cs_small_move", date: today, items: "house_white:1" });
+  await call("POST", "/admin/api/orders/cs_small_move/move", { cookie, useEnv, body: { deliveryDate: addDays(today, 2), items: { "House White": 1 } } });
+  // Loaves on today's count from orders the lists can't see (say, refunded since) stay.
+  await call("POST", "/admin/api/bakes/counts", { cookie, useEnv, body: { date: today, counts: [{ name: "House White", quantity: 5 }] } });
+  const counts = (await call("GET", "/admin/api/bakes", { cookie, useEnv })).body.counts.filter(({ date }) => date === today);
+  assert.deepEqual(counts.map(({ loaf, quantity }) => [loaf, quantity]), [["house white", 4]]);
 });
 
 test("some loaves can be moved, and the rest stay on the order", async () => {

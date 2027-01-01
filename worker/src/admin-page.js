@@ -1031,6 +1031,7 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
         save.disabled = true;
         save.textContent = "Moving…";
         api("POST", "orders/" + order.id + "/move", body).then(function (result) {
+          takeOffCounted(order.deliveryDate, items);
           var moved = movable.filter(function (entry) { return items[entry.item.name] > 0; })
             .map(function (entry) { return { name: entry.item.name, quantity: items[entry.item.name] }; });
           editor.replaceChildren(
@@ -1576,6 +1577,18 @@ export const ADMIN_PAGE = String.raw`<!DOCTYPE html>
       bakeQueue = bakeQueue.then(function () { return api("POST", "bakes/counts", { date: date, counts: counts }); }).catch(function () {});
     }
     return totals;
+  }
+
+  // Loaves moved off a day come off its saved count here too (the server
+  // does the same), so the Bakes tab doesn't save the old count back.
+  function takeOffCounted(date, items) {
+    if (!state.bakes || !date) return;
+    state.bakes.counts = state.bakes.counts.map(function (count) {
+      if (count.date !== date) return count;
+      var gone = 0;
+      Object.keys(items).forEach(function (name) { if (loafKey(name) === count.loaf) gone += Number(items[name]) || 0; });
+      return gone ? { date: count.date, loaf: count.loaf, name: count.name, quantity: Math.max(0, count.quantity - gone) } : count;
+    }).filter(function (count) { return count.quantity > 0; });
   }
 
   // Order days to show: from 3 days ago on, with orders or added loaves.

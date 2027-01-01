@@ -242,6 +242,35 @@ export async function saveBakeCounts(env, input = {}) {
   return { ok: true };
 }
 
+// One-off fixes to saved bakes, each run once (see bake_upgrades).
+export async function bakeUpgradeDone(env, name) {
+  await ensureTables(env);
+  return Boolean(await env.DB.prepare("SELECT name FROM bake_upgrades WHERE name = ?1").bind(name).first());
+}
+
+export async function markBakeUpgradeDone(env, name) {
+  await ensureTables(env);
+  await env.DB.prepare("INSERT OR IGNORE INTO bake_upgrades (name) VALUES (?1)").bind(name).run();
+}
+
+// A day's saved counts: Map of loaf key → quantity.
+export async function savedBakeCounts(env, date) {
+  await ensureTables(env);
+  const { results } = await env.DB.prepare("SELECT loaf, quantity FROM bake_counts WHERE order_date = ?1").bind(date).all();
+  return new Map(results.map(({ loaf, quantity }) => [loaf, quantity]));
+}
+
+// Lowers one loaf's saved count for a day (0 removes it).
+export async function lowerBakeCount(env, date, loaf, quantity) {
+  await ensureTables(env);
+  if (quantity > 0) {
+    await env.DB.prepare("UPDATE bake_counts SET quantity = ?3, updated_at = ?4 WHERE order_date = ?1 AND loaf = ?2 AND quantity > ?3")
+      .bind(date, loaf, quantity, new Date().toISOString()).run();
+  } else {
+    await env.DB.prepare("DELETE FROM bake_counts WHERE order_date = ?1 AND loaf = ?2").bind(date, loaf).run();
+  }
+}
+
 /*
   An order (or some of its loaves) moved to
   another day: those loaves come off the old day's

@@ -69,7 +69,7 @@ import { iconResponse } from "./admin-icons.js";
 import { cachedOrderHistory } from "./stripe-cache.js";
 import { CustomerError, listCustomers, saveCustomerNotes } from "./customers.js";
 import { AddressSettingError, addressSettings, handleAddressRoute, saveAddressProvider } from "./address.js";
-import { BakeError, addBakeLoaves, listBakes, removeBakeLoaves, renameBakeLoaves, saveBakeCounts, saveBakeProgress } from "./bakes.js";
+import { BakeError, addBakeLoaves, listBakes, removeBakeLoaves, renameBakeLoaves, saveBakeCounts, saveBakeProgress, takeOffBakeCounts } from "./bakes.js";
 import {
   DropError,
   createDrop,
@@ -1341,6 +1341,13 @@ async function moveOrder(id, input, env, stripe) {
       notes: source.notes
     });
     if (sourceMove) await updateMoveItems(env, sourceMove, takeOff(sourceMove.items, items));
+  }
+
+  // The Bakes tab: the loaves come off the old day (the new day gets them from its orders).
+  try {
+    await takeOffBakeCounts(env, source.deliveryDate, items);
+  } catch (error) {
+    console.error("Couldn't update the bake counts after a move", error);
   }
 
   return { ok: true, moved: sumItems(items), to: formatDeliveryDate(target.date) };

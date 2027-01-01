@@ -466,6 +466,24 @@ test("a whole order can be moved to another delivery day", async () => {
   assert.equal(updates.length, 0);
 });
 
+test("moving loaves off a day takes them off that day's bake count, even on the day itself", async () => {
+  const cookie = await signIn();
+  const useEnv = withDb();
+  const to = addDays(today, 2);
+  addOrder({ id: "cs_today", date: today, items: "house_white:2,pesto:1" });
+  // The Bakes tab has saved today's loaves (it keeps them once the day comes).
+  await call("POST", "/admin/api/bakes/counts", { cookie, useEnv, body: { date: today, counts: [{ name: "House White", quantity: 3 }, { name: "Pesto", quantity: 1 }] } });
+
+  const moved = await call("POST", "/admin/api/orders/cs_today/move", { cookie, useEnv, body: { deliveryDate: to, items: { "House White": 2, Pesto: 1 } } });
+  assert.equal(moved.status, 200, JSON.stringify(moved.body));
+
+  const counts = (await call("GET", "/admin/api/bakes", { cookie, useEnv })).body.counts.filter(({ date }) => date === today);
+  assert.deepEqual(counts.map(({ loaf, quantity }) => [loaf, quantity]), [["house white", 1]], "only loaves from other orders stay on today");
+  // The new day counts them from its orders.
+  const { body } = await call("GET", "/admin/api/orders", { cookie, useEnv });
+  assert.equal(body.orders.find(({ kind }) => kind === "moved").deliveryDate, to);
+});
+
 test("some loaves can be moved, and the rest stay on the order", async () => {
   const cookie = await signIn();
   const useEnv = withDb();

@@ -243,6 +243,27 @@ export async function saveBakeCounts(env, input = {}) {
 }
 
 /*
+  An order (or some of its loaves) moved to
+  another day: those loaves come off the old day's
+  saved count. The saved count keeps delivered
+  loaves on the list from the order day on, so
+  without this a move on or after the order day
+  would leave the loaves counted on both days.
+  The new day picks them up from its orders.
+*/
+export async function takeOffBakeCounts(env, date, items = {}) {
+  if (!env.DB || !/^\d{4}-\d{2}-\d{2}$/.test(String(date || ""))) return;
+  await ensureTables(env);
+  const now = new Date().toISOString();
+  for (const [name, count] of Object.entries(items)) {
+    if (!(count > 0)) continue;
+    await env.DB.prepare("UPDATE bake_counts SET quantity = MAX(0, quantity - ?3), updated_at = ?4 WHERE order_date = ?1 AND loaf = ?2")
+      .bind(date, loafKey(name), count, now).run();
+  }
+  await env.DB.prepare("DELETE FROM bake_counts WHERE order_date = ?1 AND quantity <= 0").bind(date).run();
+}
+
+/*
   Renames loaves added by hand (say "Extra" once you know what it'll be).
   Loaves from orders can't be renamed: they aren't here. If nothing else
   on that day had the old name, its batches' progress moves to the new
